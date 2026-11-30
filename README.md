@@ -14,6 +14,14 @@
 
 ---
 
+## 快速下载（Windows x64）
+
+- **单文件直装版（双击即用）**：[下载 `HMusicHall-v1.0.0-windows-x64.exe`](https://github.com/JackMere/HMusicHall/releases/download/v1.0.0/HMusicHall-v1.0.0-windows-x64.exe)
+- **便携压缩包（含 `H音乐厅.exe` 与完整开源协议声明）**：[下载 `HMusicHall-v1.0.0-windows-x64-portable.zip`](https://github.com/JackMere/HMusicHall/releases/download/v1.0.0/HMusicHall-v1.0.0-windows-x64-portable.zip)
+- **发布页与 SHA256 校验**：[GitHub Releases Latest](https://github.com/JackMere/HMusicHall/releases/latest)（支持 Windows 10/11 x64，首次运行若遇 SmartScreen 拦截请先核对校验和后选择“仍要运行”）
+
+---
+
 ## 界面预览
 
 | 709 通道 3D 声场反应堆 & 声场投影歌词 | KuroCat 2.5D 透明桌面 DJ 萌猫 |
