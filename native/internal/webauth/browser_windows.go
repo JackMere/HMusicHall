@@ -137,7 +137,7 @@ func webViewAuthorize(ctx context.Context, flow Flow) (result string, resultErr 
 	if !authWindowClassOK {
 		return "", errors.New("authorization window initialization failed")
 	}
-	hwnd, _ := win32.CreateWindowEx(0, className, win32.StrToPwstr("Tinglan - Huawei Account"), win32.WS_OVERLAPPEDWINDOW,
+	hwnd, _ := win32.CreateWindowEx(0, className, win32.StrToPwstr("H音乐厅 - 华为账号登录"), win32.WS_OVERLAPPEDWINDOW,
 		win32.CW_USEDEFAULT, win32.CW_USEDEFAULT, 820, 720, 0, 0, instance, nil)
 	if hwnd == 0 {
 		return "", errors.New("authorization window initialization failed")

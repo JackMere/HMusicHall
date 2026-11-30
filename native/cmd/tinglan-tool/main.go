@@ -38,6 +38,7 @@ commands:
   version                    print the product identity summary
   ci-targets                 compute the GitHub Actions build matrix
   build                      build ./cmd/music into out/native/tinglan/<os>-<arch>/
+  hmusic                     build ./cmd/hmusic into out/native/hmusic/<os>-<arch>/
   start                      build, then run the native app
   mac-app                    build out/native/Tinglan.app (macOS only)
   package [platform] [arch]  build a local installer (macOS: DMG)
@@ -60,6 +61,7 @@ var commands = map[string]commandFunc{
 	"version":    versionCommand,
 	"ci-targets": ciTargetsCommand,
 	"build":      buildCommand,
+	"hmusic":     hmusicCommand,
 	"start":      startCommand,
 	"mac-app":    macAppCommand,
 	"package":    packageCommand,

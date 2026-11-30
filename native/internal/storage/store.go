@@ -38,6 +38,13 @@ type JevSettings struct {
 	Models    []string `json:"models,omitempty"`
 }
 
+// EQSettings stores the 10-band graphic equalizer state.
+type EQSettings struct {
+	Enabled bool        `json:"enabled"`
+	Preset  string      `json:"preset,omitempty"`
+	Gains   [10]float64 `json:"gains,omitempty"`
+}
+
 type Settings struct {
 	Appearance       Appearance      `json:"appearance"`
 	Volume           float64         `json:"volume"`
@@ -49,6 +56,7 @@ type Settings struct {
 	ThirdPartyLyrics bool            `json:"thirdPartyLyrics"`
 	Sources          []SourceSetting `json:"sources,omitempty"`
 	Jev              JevSettings     `json:"jev,omitempty"`
+	EQ               EQSettings      `json:"eq,omitempty"`
 }
 
 func Defaults() Settings {
@@ -57,6 +65,7 @@ func Defaults() Settings {
 		Volume:     .85, Quality: "standard", RepeatMode: "off", CloseToTray: true, ThirdPartyLyrics: true,
 		Sources: []SourceSetting{{ID: "huawei", Enabled: true}},
 		Jev:     JevSettings{Endpoint: "https://api.typesafe.ai", Threshold: .80},
+		EQ:      EQSettings{Preset: "flat"},
 	}
 }
 func clamp(value, low, high, fallback float64) float64 {
@@ -99,6 +108,16 @@ func (s *Settings) Sanitize() {
 	}
 	sanitizeSources(&s.Sources)
 	sanitizeJev(&s.Jev)
+	sanitizeEQ(&s.EQ)
+}
+
+func sanitizeEQ(eq *EQSettings) {
+	if eq.Preset == "" {
+		eq.Preset = "flat"
+	}
+	for i := range eq.Gains {
+		eq.Gains[i] = clamp(eq.Gains[i], -12, 12, 0)
+	}
 }
 
 var sourceIDPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)

@@ -106,6 +106,9 @@ func (p *Player) Snapshot() State {
 	s := C.hm_audio_snapshot(p.native)
 	return State{Position: float64(s.position), Duration: float64(s.duration), Ready: s.ready != 0, Failed: s.failed != 0, Ended: s.ended != 0, Playing: s.playing != 0}
 }
+func (p *Player) SetEQ(EQConfig)              {}
+func (p *Player) EQ() EQConfig                  { return EQConfig{Preset: "flat"} }
+func (p *Player) Spectrum() [SpectrumBands]float32 { return [SpectrumBands]float32{} }
 func (p *Player) Close() {
 	p.mu.Lock()
 	defer p.mu.Unlock()

@@ -20,10 +20,10 @@ const (
 	Version = "0.0.3"
 
 	// DisplayName is the user-visible product name (window title, bundles).
-	DisplayName = "听澜"
+	DisplayName = "H音乐厅"
 
 	// BrandLabel is the compact brand label used inside the UI.
-	BrandLabel = "听澜"
+	BrandLabel = "H音乐厅"
 
 	// BundleID is the reverse-DNS macOS bundle identifier.
 	BundleID = "org.tinglan.unofficial.internal.viva"

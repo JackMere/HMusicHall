@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>H音乐厅</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <!-- Dynamic Cover Aurora Background -->
+  <div class="aurora-stage" aria-hidden="true">
+    <div class="aurora-blob aurora-1"></div>
+    <div class="aurora-blob aurora-2"></div>
+    <div class="aurora-blob aurora-3"></div>
+    <div class="aurora-noise"></div>
+  </div>
+
+  <!-- App Shell -->
+  <div class="app-shell">
+    <!-- Custom Draggable Titlebar -->
+    <header class="titlebar" id="titlebar">
+      <div class="titlebar-brand" id="brandHomeBtn" title="返回我的收藏">
+        <svg class="brand-logo" viewBox="0 0 512 512" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="tbBg" x1="44" y1="24" x2="468" y2="492" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#171C30"/><stop offset="1" stop-color="#080A11"/>
+            </linearGradient>
+            <linearGradient id="tbL" x1="154" y1="120" x2="178" y2="392" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#E0F2FE"/><stop offset="0.55" stop-color="#38BDF8"/><stop offset="1" stop-color="#6366F1"/>
+            </linearGradient>
+            <linearGradient id="tbR" x1="334" y1="120" x2="358" y2="392" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#FCE7F3"/><stop offset="0.55" stop-color="#A78BFA"/><stop offset="1" stop-color="#F472B6"/>
+            </linearGradient>
+            <linearGradient id="tbW" x1="156" y1="256" x2="356" y2="256" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#38BDF8"/><stop offset="0.5" stop-color="#818CF8"/><stop offset="1" stop-color="#F472B6"/>
+            </linearGradient>
+          </defs>
+          <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#tbBg)" stroke="url(#tbW)" stroke-opacity="0.45" stroke-width="6"/>
+          <path d="M126 222 C126 150 184 106 256 106 C328 106 386 150 386 222" stroke="url(#tbW)" stroke-opacity="0.28" stroke-width="6" stroke-linecap="round"/>
+          <rect x="148" y="136" width="44" height="240" rx="22" fill="url(#tbL)"/>
+          <rect x="320" y="136" width="44" height="240" rx="22" fill="url(#tbR)"/>
+          <path d="M170 264 C202 222 228 298 256 256 C284 214 310 290 342 248" stroke="url(#tbW)" stroke-width="26" stroke-linecap="round"/>
+          <circle cx="256" cy="256" r="10" fill="#F8FAFC"/>
+        </svg>
+        <span class="brand-name">H音乐厅</span>
+      </div>
+
+      <div class="titlebar-search no-drag">
+        <svg class="icon-16 search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="globalSearchInput" type="search" placeholder="搜索歌曲、歌手、专辑（Enter 搜索）..." autocomplete="off">
+        <button id="globalSearchClear" class="icon-clear hidden" title="清空">×</button>
+      </div>
+
+      <div class="titlebar-right no-drag">
+        <button id="authPillBtn" class="auth-pill" title="华为音乐账号状态">
+          <span class="status-dot" id="authDot"></span>
+          <span id="authPillText">未登录华为音乐</span>
+        </button>
+        <div class="win-controls">
+          <button id="winPetBtn" class="win-btn" title="召唤 / 隐藏 DJ 小猫桌宠" aria-label="DJ 小猫桌宠">
+            <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M2 5.2L2.4 1.8L4.9 3.6H7.1L9.6 1.8L10 5.2C10.5 7.5 9.2 10.2 6 10.2C2.8 10.2 1.5 7.5 2 5.2Z"/><circle cx="4.4" cy="6.2" r="0.65" fill="currentColor" stroke="none"/><circle cx="7.6" cy="6.2" r="0.65" fill="currentColor" stroke="none"/></svg>
+          </button>
+          <button id="winMiniBtn" class="win-btn" title="切换小窗模式" aria-label="小窗模式">
+            <svg viewBox="0 0 12 12"><rect x="1.5" y="2" width="9" height="8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="5.5" y="5.5" width="4" height="3.5" rx="0.6" fill="currentColor"/></svg>
+          </button>
+          <button id="winMinBtn" class="win-btn" title="最小化" aria-label="最小化">
+            <svg viewBox="0 0 12 12"><line x1="2" y1="6" x2="10" y2="6" stroke="currentColor" stroke-width="1.3"/></svg>
+          </button>
+          <button id="winMaxBtn" class="win-btn" title="最大化 / 还原" aria-label="最大化">
+            <svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+          </button>
+          <button id="winCloseBtn" class="win-btn win-close" title="关闭" aria-label="关闭">
+            <svg viewBox="0 0 12 12"><path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Body: Glass Navigation Rail + Scrollable Content -->
+    <div class="workspace">
+      <aside class="nav-rail glass-panel">
+        <nav class="nav-list" id="navList">
+          <button class="nav-item active" data-view="favorites">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+            <span>我的收藏</span>
+          </button>
+          <button class="nav-item" data-view="playlists">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            <span>歌单卡片墙</span>
+          </button>
+          <button class="nav-item" data-view="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span>搜索发现</span>
+          </button>
+          <button class="nav-item" data-view="history">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+            <span>播放历史</span>
+          </button>
+          <button class="nav-item" data-view="eq">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            <span>音效中心 EQ</span>
+          </button>
+          <button class="nav-item" data-view="settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            <span>设置与音源</span>
+          </button>
+        </nav>
+
+        <div class="source-badge" id="navSourceBadge">
+          <div class="source-badge-dot"></div>
+          <div>
+            <div class="source-badge-title">华为音乐</div>
+            <div class="source-badge-sub">内置直连引擎</div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-stage glass-panel" id="mainStage">
+        <!-- Dynamic views rendered here -->
+      </main>
+    </div>
+
+    <!-- Floating Glass Playback Dock -->
+    <footer class="playback-dock glass-panel">
+      <div class="dock-left">
+        <button class="dock-cover-btn" id="dockCoverBtn" title="打开沉浸黑胶播放舞台">
+          <img id="dockCoverImg" class="hidden" crossorigin="anonymous" alt="专辑封面">
+          <div id="dockCoverFallback" class="cover-fallback">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>
+          </div>
+          <div class="cover-expand-hint">↗</div>
+        </button>
+        <div class="dock-meta">
+          <div class="dock-title" id="dockTitle">尚未选择歌曲</div>
+          <div class="dock-artist" id="dockArtist">在华为音乐中搜索或从收藏播放</div>
+        </div>
+        <button class="icon-btn" id="dockFavBtn" title="收藏 / 取消收藏" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+        </button>
+      </div>
+
+      <div class="dock-center">
+        <div class="transport-buttons">
+          <button class="icon-btn" id="prevBtn" title="上一首">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+          </button>
+          <button class="play-btn" id="playToggleBtn" title="播放 / 暂停 (空格)">
+            <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="pauseIcon" class="hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+          </button>
+          <button class="icon-btn" id="nextBtn" title="下一首">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+          </button>
+        </div>
+        <div class="progress-row">
+          <span class="time-label" id="timeCurrent">00:00</span>
+          <input type="range" id="progressSlider" class="progress-slider" min="0" max="100" step="0.1" value="0" aria-label="播放进度">
+          <span class="time-label" id="timeDuration">--:--</span>
+          <canvas id="dockMiniSpec" width="44" height="16" class="dock-mini-spec" aria-hidden="true"></canvas>
+        </div>
+      </div>
+
+      <div class="dock-right">
+        <button class="chip-btn" id="qualityBtn" title="切换音质（标准 / 无损 FLAC）">标准</button>
+        <button class="chip-btn" id="eqShortcutBtn" title="音效中心 EQ">EQ</button>
+        <button class="icon-btn" id="modeBtn" title="播放模式">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+        </button>
+        <button class="chip-btn" id="stageToggleBtn" title="沉浸黑胶歌词舞台">词</button>
+        <button class="chip-btn" id="stage3DBtn" title="3D 声场反应堆模式">3D</button>
+        <button class="icon-btn" id="queueToggleBtn" title="播放队列">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>
+        </button>
+        <div class="volume-wrap">
+          <button class="icon-btn" id="muteBtn" title="静音 / 恢复音量">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          </button>
+          <input type="range" id="volumeSlider" class="volume-slider" min="0" max="1" step="0.01" value="0.85" aria-label="音量">
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Right Slide-over Queue Drawer -->
+  <aside class="queue-drawer glass-panel hidden" id="queueDrawer">
+    <div class="drawer-header">
+      <div>
+        <h3>播放队列</h3>
+        <span class="drawer-sub" id="queueCountText">0 首歌曲</span>
+      </div>
+      <div class="drawer-actions">
+        <button class="ghost-btn" id="clearQueueBtn">清空</button>
+        <button class="icon-btn" id="closeQueueBtn" title="关闭队列">×</button>
+      </div>
+    </div>
+    <div class="drawer-list" id="queueList"></div>
+  </aside>
+
+  <!-- Full-screen Immersive Vinyl & Word-by-Word Lyrics Stage -->
+  <section class="immersive-stage hidden" id="immersiveStage" aria-label="沉浸播放舞台">
+    <div class="stage-topbar">
+      <div class="stage-badge" id="stageLyricSource">H音乐厅 · 沉浸舞台</div>
+      <div class="stage-topbar-actions">
+        <div class="reactor-status-pill hidden" id="reactorStatusPill">
+          <span class="reactor-status-dot"></span>
+          <span id="reactorStatusText">待机 · 演示预览</span>
+        </div>
+        <div class="stage-mode-tabs" role="tablist" aria-label="舞台模式">
+          <button class="stage-mode-tab active" data-stage-mode="vinyl">黑胶唱片</button>
+          <button class="stage-mode-tab" data-stage-mode="cover">大封面</button>
+          <button class="stage-mode-tab" data-stage-mode="reactor3d">3D 声场</button>
+        </div>
+        <button class="icon-btn stage-close-btn" id="closeStageBtn" title="退出沉浸舞台 (Esc)">×</button>
+      </div>
+    </div>
+
+    <div class="stage-grid" id="stageGrid">
+      <div class="stage-visual-col">
+        <div class="turntable-wrap" id="turntableWrap">
+          <div class="tonearm" id="tonearm">
+            <div class="tonearm-pivot"></div>
+            <div class="tonearm-rod"></div>
+            <div class="tonearm-head"></div>
+          </div>
+          <div class="vinyl-disc" id="vinylDisc">
+            <div class="vinyl-grooves"></div>
+            <div class="vinyl-sheen"></div>
+            <div class="vinyl-label">
+              <img id="stageCoverImg" class="hidden" crossorigin="anonymous" alt="唱片封面">
+              <div id="stageCoverFallback" class="vinyl-fallback">H</div>
+            </div>
+            <div class="vinyl-spindle"></div>
+          </div>
+        </div>
+
+        <div class="stage-spectrum-card glass-panel">
+          <canvas id="stageSpectrumCanvas" width="460" height="84"></canvas>
+        </div>
+
+        <div class="stage-track-meta">
+          <div class="stage-title-row">
+            <h2 id="stageTitle">尚未选择歌曲</h2>
+            <button class="icon-btn" id="stageFavBtn" title="收藏">♡</button>
+          </div>
+          <div class="stage-artist" id="stageArtist">选择一首歌开启沉浸听感</div>
+          <div class="stage-controls-meta">
+            <span class="meta-pill" id="stageQualityPill">标准音质</span>
+            <div class="lyric-offset-group">
+              <button class="mini-btn" id="offsetMinusBtn">-0.5s</button>
+              <span id="offsetValueText">0.0s</span>
+              <button class="mini-btn" id="offsetPlusBtn">+0.5s</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage-lyrics-col" id="stageLyricsCol">
+        <div class="lyrics-scroll" id="lyricsScroll"></div>
+      </div>
+    </div>
+
+    <!-- 3D Soundfield Reactor Core & Projected Lyrics Arena -->
+    <div class="stage-3d-arena hidden" id="stage3DArena">
+      <canvas id="reactor3DCanvas" class="reactor-3d-canvas"></canvas>
+
+      <div class="reactor-corner-tl">
+        <div class="reactor-eyebrow">REAL-TIME AUDIO VISUALIZER</div>
+        <div class="reactor-title-row">
+          <span class="reactor-title-main">声场反应堆</span>
+          <span class="reactor-title-core">/ CORE 01</span>
+        </div>
+        <div class="reactor-track-sub" id="reactorTrackSub"></div>
+      </div>
+
+      <div class="reactor-corner-bl">
+        <div class="reactor-channels">CONTROL ROD ARRAY · 709 CHANNELS</div>
+        <div class="reactor-gesture-hint">← 拖动旋转视角 / 滚轮缩放</div>
+      </div>
+
+      <div class="reactor-corner-br">
+        <div class="reactor-amp-legend" aria-label="振幅色阶">
+          <div class="reactor-amp-title">振幅</div>
+          <div class="reactor-amp-scale">
+            <span>高</span>
+            <div class="reactor-amp-bar"></div>
+            <span>低</span>
+          </div>
+        </div>
+        <div class="reactor-hud-controls">
+          <button class="reactor-ctrl-btn active" id="reactorLyricModeBtn" title="切换声场歌词呈现方式">声场平铺</button>
+          <div class="lyric-offset-group reactor-offset-group">
+            <button class="mini-btn" id="cubeOffsetMinusBtn">-0.5s</button>
+            <span id="cubeOffsetText">+0.0s</span>
+            <button class="mini-btn" id="cubeOffsetPlusBtn">+0.5s</button>
+          </div>
+          <button class="reactor-ctrl-btn" id="reactorResetBtn">重置视角 ↩</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Compact Always-on-Top Mini Player -->
+  <section class="mini-player glass-panel hidden" id="miniPlayer" aria-label="小窗播放器">
+    <div class="mini-top">
+      <div class="mini-cover">
+        <img id="miniCoverImg" class="hidden" crossorigin="anonymous" alt="">
+        <div id="miniCoverFallback" class="mini-cover-fb">H</div>
+      </div>
+      <div class="mini-info">
+        <div class="mini-title-row">
+          <span class="mini-title" id="miniTitle">尚未选择歌曲</span>
+          <span class="mini-artist" id="miniArtist">H音乐厅</span>
+        </div>
+        <div class="mini-lyric" id="miniLyric">在主窗口选一首歌开始播放</div>
+        <div class="mini-controls-row no-drag">
+          <div class="mini-transport">
+            <button class="icon-btn" id="miniPrevBtn" title="上一首">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+            </button>
+            <button class="play-btn mini-play-btn" id="miniPlayBtn" title="播放 / 暂停">
+              <svg id="miniPlayIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="miniPauseIcon" class="hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            </button>
+            <button class="icon-btn" id="miniNextBtn" title="下一首">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+            </button>
+            <button class="icon-btn" id="miniFavBtn" title="收藏">♡</button>
+          </div>
+          <canvas id="miniSpecCanvas" width="60" height="18" class="mini-spec-canvas"></canvas>
+          <div class="mini-win-btns">
+            <button class="win-btn" id="miniExpandBtn" title="恢复主窗口">
+              <svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+            </button>
+            <button class="win-btn win-close" id="miniHideBtn" title="隐藏到托盘">
+              <svg viewBox="0 0 12 12"><path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <input type="range" id="miniProgressSlider" class="mini-progress no-drag" min="0" max="100" step="0.1" value="0" aria-label="小窗播放进度">
+  </section>
+
+  <!-- Pure Transparent KuroCat 2.5D DJ Desktop Pet (360x320 Topmost Window, No Player Box) -->
+  <section class="dj-pet-shell hidden" id="djPetPlayer" aria-label="2.5D DJ 小猫桌面宠物">
+    <canvas id="djCatCanvas" class="dj-cat-canvas"></canvas>
+    <div class="dj-pet-hover-pill no-drag">
+      <button class="pet-ghost-btn" id="petSkinBtn" title="切换猫咪皮肤">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+          <circle cx="3.1" cy="3.6" r="1.15"/><circle cx="6" cy="2.5" r="1.15"/><circle cx="8.9" cy="3.6" r="1.15"/>
+          <path d="M6 5.2C4.2 5.2 2.9 6.6 2.9 8.2C2.9 9.4 3.9 10.1 6 10.1C8.1 10.1 9.1 9.4 9.1 8.2C9.1 6.6 7.8 5.2 6 5.2Z"/>
+        </svg>
+      </button>
+      <button class="pet-ghost-btn" id="petPlayBtn" title="播放 / 暂停">▶</button>
+      <button class="pet-ghost-btn" id="petMainBtn" title="显示主窗口">□</button>
+      <button class="pet-ghost-btn pet-ghost-close" id="petCloseBtn" title="隐藏桌宠">×</button>
+    </div>
+  </section>
+
+  <!-- Modal Dialog (Create Playlist / Add to Playlist) -->
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal-card glass-panel" id="modalCard"></div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script src="/kurocat/spec.js"></script>
+  <script src="/kurocat/renderer.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

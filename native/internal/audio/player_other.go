@@ -24,5 +24,8 @@ func (*Player) Play()                   {}
 func (*Player) Pause()                  {}
 func (*Player) Seek(float64) error      { return errors.New("native audio unavailable") }
 func (*Player) SetVolume(float64) error { return errors.New("native audio unavailable") }
-func (*Player) Snapshot() State         { return State{Failed: true} }
+func (*Player) Snapshot() State                  { return State{Failed: true} }
+func (*Player) SetEQ(EQConfig)                   {}
+func (*Player) EQ() EQConfig                       { return EQConfig{Preset: "flat"} }
+func (*Player) Spectrum() [SpectrumBands]float32 { return [SpectrumBands]float32{} }
 func (*Player) Close()                  {}

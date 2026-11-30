@@ -41,6 +41,11 @@ type Player struct {
 	decodedEnd  bool
 	wantPlaying bool
 	seeking     bool
+	eq          eqFilterBank
+	eqCfg       EQConfig
+	specBuf     [SpectrumWindow]float64
+	specPos     int
+	smoothSpec  [SpectrumBands]float32
 	stop        chan struct{}
 	done        chan struct{}
 	seeks       chan seekRequest
@@ -119,9 +124,13 @@ func (p *Player) output(out, _ []byte, frames uint32) {
 	n := min(int(frames), p.count, len(out)/8)
 	for i := 0; i < n; i++ {
 		sample := p.ring[(p.head+i)%len(p.ring)]
-		for channel := 0; channel < 2; channel++ {
-			binary.LittleEndian.PutUint32(out[i*8+channel*4:], math.Float32bits(float32(sample[channel]*p.volume)))
-		}
+		left, right := p.eq.Process(sample[0], sample[1])
+		left = softLimit(left * p.volume)
+		right = softLimit(right * p.volume)
+		binary.LittleEndian.PutUint32(out[i*8:], math.Float32bits(float32(left)))
+		binary.LittleEndian.PutUint32(out[i*8+4:], math.Float32bits(float32(right)))
+		p.specBuf[p.specPos] = (left + right) * 0.5
+		p.specPos = (p.specPos + 1) % SpectrumWindow
 	}
 	p.head = (p.head + n) % len(p.ring)
 	p.count -= n
@@ -227,6 +236,58 @@ func (p *Player) SetVolume(volume float64) error {
 	return nil
 }
 func (p *Player) Snapshot() State { p.mu.Lock(); defer p.mu.Unlock(); return p.state }
+func (p *Player) SetEQ(cfg EQConfig) {
+	cfg.Sanitize()
+	p.mu.Lock()
+	p.eqCfg = cfg
+	p.eq.Configure(p.rate, cfg)
+	p.mu.Unlock()
+}
+func (p *Player) EQ() EQConfig {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.eqCfg
+}
+func (p *Player) Spectrum() [SpectrumBands]float32 {
+	p.mu.Lock()
+	playing := p.state.Playing
+	rate := p.rate
+	pos := p.specPos
+	var ordered [SpectrumWindow]float64
+	if playing {
+		for i := 0; i < SpectrumWindow; i++ {
+			ordered[i] = p.specBuf[(pos+i)%SpectrumWindow]
+		}
+	}
+	prev := p.smoothSpec
+	p.mu.Unlock()
+
+	if !playing {
+		for i := range prev {
+			prev[i] *= 0.72
+			if prev[i] < 0.005 {
+				prev[i] = 0
+			}
+		}
+		p.mu.Lock()
+		p.smoothSpec = prev
+		p.mu.Unlock()
+		return prev
+	}
+
+	raw := ComputeSpectrum(ordered, rate)
+	for i := range raw {
+		if raw[i] >= prev[i] {
+			prev[i] = prev[i]*0.25 + raw[i]*0.75
+		} else {
+			prev[i] = prev[i]*0.74 + raw[i]*0.26
+		}
+	}
+	p.mu.Lock()
+	p.smoothSpec = prev
+	p.mu.Unlock()
+	return prev
+}
 func (p *Player) Close() {
 	p.closeOnce.Do(func() {
 		close(p.stop)

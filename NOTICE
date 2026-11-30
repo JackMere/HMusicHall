@@ -22,3 +22,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 - 本项目不包含第三方客户端源码；接口形态来自公开网络资源与本人账号的兼容性实验，
   相关记录见 docs/API_CONTRACT.md 与 docs/authorized-feature-validation.md。
 - 代码许可不代表获得华为服务、接口、商标或音乐内容的任何许可；详见 docs/DISCLAIMER.md。
+
+衍生作品与补充归属 · H音乐厅 (HMusicHall)
+-------------------------------------
+- 本仓库基于 talongao/tinglan（AGPL-3.0-only）二次开发并扩展为「H音乐厅 (HMusicHall)」，
+  新增华为音乐内置音源接入、709 通道 3D 声场反应堆投影歌词、10 段 EQ / 32 段 FFT 频谱、
+  无边框桌面宿主机、系统托盘常驻、置顶迷你小窗以及透明桌面 DJ 宠物模式。
+- 桌面 2.5D 橘猫 DJ 宠物核心渲染与表情交互参考自开源项目 chanke17/KuroCat
+  （MIT License，Copyright (c) 2026 chanke17），完整许可证文本见
+  native/cmd/hmusic/web/kurocat/LICENSE。
