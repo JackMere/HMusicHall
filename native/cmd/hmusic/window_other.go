@@ -16,3 +16,7 @@ func runWindow(baseURL, _ string, _ *Engine, _ *Server) error {
 	<-ch
 	return nil
 }
+
+func showFatalError(_, _ string) {}
+
+func openFolderInExplorer(_ string) error { return nil }

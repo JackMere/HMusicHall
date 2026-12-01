@@ -6,18 +6,34 @@ const DEFAULT_AURORA = {
 };
 
 let currentCoverKey = '';
+let activePalette = {
+  c1: [...DEFAULT_AURORA.c1],
+  c2: [...DEFAULT_AURORA.c2],
+  c3: [...DEFAULT_AURORA.c3],
+  accent: [...DEFAULT_AURORA.accent],
+};
 
 function rgbStr(c, alpha = 1) {
   return `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${alpha})`;
 }
 
+export function getAuroraPalette() {
+  return activePalette;
+}
+
 export function applyAuroraPalette(pal) {
+  activePalette = {
+    c1: [...(pal?.c1 || DEFAULT_AURORA.c1)],
+    c2: [...(pal?.c2 || DEFAULT_AURORA.c2)],
+    c3: [...(pal?.c3 || DEFAULT_AURORA.c3)],
+    accent: [...(pal?.accent || DEFAULT_AURORA.accent)],
+  };
   const root = document.documentElement.style;
-  root.setProperty('--aurora-1', rgbStr(pal.c1, 0.38));
-  root.setProperty('--aurora-2', rgbStr(pal.c2, 0.34));
-  root.setProperty('--aurora-3', rgbStr(pal.c3, 0.28));
-  root.setProperty('--accent-rgb', `${pal.accent[0]}, ${pal.accent[1]}, ${pal.accent[2]}`);
-  root.setProperty('--accent', rgbStr(pal.accent, 1));
+  root.setProperty('--aurora-1', rgbStr(activePalette.c1, 0.38));
+  root.setProperty('--aurora-2', rgbStr(activePalette.c2, 0.34));
+  root.setProperty('--aurora-3', rgbStr(activePalette.c3, 0.28));
+  root.setProperty('--accent-rgb', `${activePalette.accent[0]}, ${activePalette.accent[1]}, ${activePalette.accent[2]}`);
+  root.setProperty('--accent', rgbStr(activePalette.accent, 1));
 }
 
 function rgbToHsl(r, g, b) {

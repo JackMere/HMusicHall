@@ -103,7 +103,7 @@ func webViewAuthorize(ctx context.Context, flow Flow) (result string, resultErr 
 	if _, err := webviewloader.GetAvailableCoreWebView2BrowserVersionString(""); err != nil {
 		return "", ErrWebView2Missing
 	}
-	dir, err := os.MkdirTemp("", "tinglan-webview-auth-")
+	dir, err := makeTempAuthDir("tinglan-webview-auth-")
 	if err != nil {
 		return "", errors.New("temporary browser profile unavailable")
 	}

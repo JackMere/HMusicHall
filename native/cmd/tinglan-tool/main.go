@@ -39,6 +39,7 @@ commands:
   ci-targets                 compute the GitHub Actions build matrix
   build                      build ./cmd/music into out/native/tinglan/<os>-<arch>/
   hmusic                     build ./cmd/hmusic into out/native/hmusic/<os>-<arch>/
+  hmusic-installer           build Windows HMusicHall-Setup.exe & Uninstall.exe
   start                      build, then run the native app
   mac-app                    build out/native/Tinglan.app (macOS only)
   package [platform] [arch]  build a local installer (macOS: DMG)
@@ -60,9 +61,10 @@ type commandFunc func(stdout, stderr io.Writer, args []string) error
 var commands = map[string]commandFunc{
 	"version":    versionCommand,
 	"ci-targets": ciTargetsCommand,
-	"build":      buildCommand,
-	"hmusic":     hmusicCommand,
-	"start":      startCommand,
+	"build":            buildCommand,
+	"hmusic":           hmusicCommand,
+	"hmusic-installer": hmusicInstallerCommand,
+	"start":            startCommand,
 	"mac-app":    macAppCommand,
 	"package":    packageCommand,
 	"assets":     assetsCommand,

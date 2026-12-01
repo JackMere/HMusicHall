@@ -5,6 +5,7 @@ package main
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -808,4 +809,15 @@ func (w *mainHostWindow) destroyPetWindow() {
 		win32.DestroyWindow(w.petHwnd)
 		w.petHwnd = 0
 	}
+}
+
+func showFatalError(title, msg string) {
+	_, _ = win32.MessageBox(0, win32.StrToPwstr(msg), win32.StrToPwstr(title), win32.MB_OK|win32.MB_ICONERROR)
+}
+
+func openFolderInExplorer(dir string) error {
+	if strings.TrimSpace(dir) == "" {
+		return errors.New("数据目录为空")
+	}
+	return exec.Command("explorer.exe", dir).Start()
 }

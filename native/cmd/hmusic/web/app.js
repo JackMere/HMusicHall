@@ -679,6 +679,13 @@ function renderSettingsView(stage) {
           </label>
         </div>
         <div class="settings-row">
+          <span>本地数据目录（缓存、歌单与账号会话均保存于此）</span>
+          <div class="header-actions" style="max-width: 62%;">
+            <code class="mono" style="font-size: 12px; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${esc(state.snap?.dataDir || '')}">${esc(state.snap?.dataDir || '安装目录\\data')}</code>
+            <button class="ghost-btn" id="openDataDirBtn">打开目录</button>
+          </div>
+        </div>
+        <div class="settings-row">
           <span>关于软件 · H音乐厅 v${esc(state.snap?.version || '0.0.3')}</span>
           <button class="ghost-btn danger-btn" id="quitAppBtn">退出程序</button>
         </div>
@@ -720,6 +727,14 @@ function renderSettingsView(stage) {
   stage.querySelector('#thirdPartyLrcToggle').addEventListener('change', async (ev) => {
     await api('/api/settings', { method: 'POST', body: JSON.stringify({ thirdPartyLyrics: ev.target.checked }) });
     toast('设置已保存');
+  });
+
+  stage.querySelector('#openDataDirBtn')?.addEventListener('click', async () => {
+    try {
+      await api('/api/app/open-data-dir', { method: 'POST' });
+    } catch (e) {
+      toast(e.message);
+    }
   });
 
   stage.querySelector('#quitAppBtn').addEventListener('click', () => {
@@ -1239,13 +1254,43 @@ function setupControls() {
     });
   });
 
+  const anglePresets = [
+    { key: 'standard', label: '视角：标准' },
+    { key: 'low', label: '视角：低空漫游' },
+    { key: 'top', label: '视角：正顶俯瞰' },
+  ];
+  let angleIdx = 0;
+
+  const syncOrbitBtn = () => {
+    const btn = $('#reactorOrbitBtn');
+    if (btn && state.reactor3d) {
+      btn.classList.toggle('active', Boolean(state.reactor3d.autoOrbit));
+    }
+  };
+  if (state.reactor3d) {
+    state.reactor3d.onOrbitChange = syncOrbitBtn;
+  }
+
+  $('#reactorOrbitBtn').onclick = () => {
+    state.reactor3d.toggleAutoOrbit();
+    syncOrbitBtn();
+  };
+  $('#reactorAngleBtn').onclick = () => {
+    angleIdx = (angleIdx + 1) % anglePresets.length;
+    const preset = anglePresets[angleIdx];
+    state.reactor3d.setAnglePreset(preset.key);
+    $('#reactorAngleBtn').textContent = preset.label;
+  };
   $('#reactorLyricModeBtn').onclick = () => {
     const next = state.reactor3d.lyricProjection === 'surface' ? 'floating' : 'surface';
     state.reactor3d.setLyricProjection(next);
-    $('#reactorLyricModeBtn').textContent = next === 'floating' ? '立体悬浮' : '声场平铺';
+    $('#reactorLyricModeBtn').textContent = next === 'floating' ? '全息悬浮' : '声场平铺';
   };
   $('#reactorResetBtn').onclick = () => {
+    angleIdx = 0;
+    $('#reactorAngleBtn').textContent = anglePresets[0].label;
     state.reactor3d.resetView();
+    syncOrbitBtn();
   };
 
   const adjustOffset = (delta) => {

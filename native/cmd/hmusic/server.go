@@ -229,6 +229,7 @@ func (s *Server) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/lyrics", s.requireAuth(s.handleLyrics))
 	mux.HandleFunc("/api/lyrics/offset", s.requireAuth(s.handleLyricOffset))
 	mux.HandleFunc("/api/settings", s.requireAuth(s.handleSettings))
+	mux.HandleFunc("/api/app/open-data-dir", s.requireAuth(s.handleOpenDataDir))
 	mux.HandleFunc("/api/cover", s.requireAuth(s.handleCover))
 	mux.HandleFunc("/api/window/", s.requireAuth(s.handleWindow))
 }
@@ -780,6 +781,19 @@ func (s *Server) handleWindow(w http.ResponseWriter, r *http.Request) {
 		"miniMode": s.engine.MiniMode(),
 		"petOpen":  s.engine.PetOpen(),
 	})
+}
+
+func (s *Server) handleOpenDataDir(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+		return
+	}
+	dir := s.engine.DataDir()
+	if err := openFolderInExplorer(dir); err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "dataDir": dir})
 }
 
 func decodeBody(r *http.Request, out any) error {

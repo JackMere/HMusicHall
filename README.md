@@ -16,8 +16,10 @@
 
 ## 快速下载（Windows x64）
 
-- **单文件直装版（双击即用）**：[下载 `HMusicHall-v1.0.0-windows-x64.exe`](https://github.com/JackMere/HMusicHall/releases/download/v1.0.0/HMusicHall-v1.0.0-windows-x64.exe)
-- **便携压缩包（含 `H音乐厅.exe` 与完整开源协议声明）**：[下载 `HMusicHall-v1.0.0-windows-x64-portable.zip`](https://github.com/JackMere/HMusicHall/releases/download/v1.0.0/HMusicHall-v1.0.0-windows-x64-portable.zip)
+- **Windows 安装向导（推荐，可自定义安装目录）**：[下载 `HMusicHall-v1.1.0-Setup-windows-x64.exe`](https://github.com/JackMere/HMusicHall/releases/download/v1.1.0/HMusicHall-v1.1.0-Setup-windows-x64.exe)
+  - 安装时自由选择目标文件夹（如 `D:\HMusicHall`），内置 `Uninstall.exe` 与开始菜单/桌面快捷方式。
+  - **零系统盘用户目录污染**：全部歌曲数据库、歌词/封面缓存、WebView2 缓存与账号凭据均独立保存在 `<安装目录>\data` 中，不再写入 `%APPDATA%` 或 `%TEMP%`。
+- **便携免安装压缩包**：[下载 `HMusicHall-v1.1.0-windows-x64-portable.zip`](https://github.com/JackMere/HMusicHall/releases/download/v1.1.0/HMusicHall-v1.1.0-windows-x64-portable.zip)（解压后运行 `H音乐厅.exe`，同样把数据保存于同级 `data\` 目录）
 - **发布页与 SHA256 校验**：[GitHub Releases Latest](https://github.com/JackMere/HMusicHall/releases/latest)（支持 Windows 10/11 x64，首次运行若遇 SmartScreen 拦截请先核对校验和后选择“仍要运行”）
 
 ---
@@ -36,9 +38,10 @@
    - 重新设计桌面应用界面与暗色声学控制台风格，配套定制声波音乐厅 `H` 徽标与系统托盘图标（`build/icon.*`、`build/tray.*`、`native/internal/appmeta`）。
 2. **直接集成华为音乐音源**
    - 内置华为音乐账号登录、扫码授权、推荐歌单/搜索、播放与音质选择流程，所有敏感凭据仅在本地私有目录存储，不纳入版本库。
-3. **709 通道 3D 声场反应堆（声场表面实时投影大号歌词）**
-   - 借鉴反应式音频能量场思路，构建 709 通道三维控制棒声场阵列（`native/cmd/hmusic/web/reactor3d.js`）。
-   - 支持鼠标拖拽旋转视角、滚轮缩放、视角重置，并将高对比度大号歌词直接投影在声场表面随音频律动。
+3. **709 通道极光全息 3D 声场（WebGL 透视投影歌词）**
+   - 借鉴反应式音频能量场思路，构建与封面极光主题实时联动的 709 通道三维控制棒声场阵列（`native/cmd/hmusic/web/reactor3d.js`）。
+   - 采用 3D 斜切金属底盘、定向光照阳极氧化双段立柱与光学导管核心，支持鼠标拖拽 360° 观察、滚轮缩放、视角预设切换（标准 / 低空漫游 / 正顶俯瞰）及「自动环绕」演示。
+   - 使用 2048×1024 WebGL 透视纹理将同步歌词与进度微光线条无锯齿投影至声场上方，并在低仰角时自适应倾角确保多角度清晰可读。
 4. **KuroCat 2.5D 透明无边框桌面 DJ 萌猫桌宠**
    - 致敬并改造自 [chanke17/KuroCat](https://github.com/chanke17/KuroCat)（MIT License），融合橘白猫 DJ 造型与打碟交互。
    - 运行在独立透明无边框置顶窗口（`360×320`），去除冗余边框与播放框干扰，支持随音乐节奏律动、打碟动作、头部随动与悬浮控制。
@@ -68,8 +71,9 @@ $env:CGO_ENABLED = "1"
 go vet ./...
 go test ./... -count=1 -timeout 180s
 
-# 打包 Windows 桌面端可执行文件（输出至 out/native/hmusic/win32-x64/H音乐厅.exe）
+# 打包 Windows 桌面端与原生安装包（输出至 out/native/hmusic/win32-x64/HMusicHall-Setup.exe 与 Uninstall.exe）
 go run ./cmd/tinglan-tool hmusic
+go run ./cmd/tinglan-tool hmusic-installer
 ```
 
 > 仅预览前端页面与无凭据隔离调试时，可执行独立网页服务模式进行本地调试（请勿将本地 `.local` 或凭据文件提交到仓库）。

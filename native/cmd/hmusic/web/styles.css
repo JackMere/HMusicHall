@@ -1234,8 +1234,9 @@ button { cursor: pointer; border: none; background: none; }
 
 /* 3D Soundfield Reactor Core Stage */
 .immersive-stage.reactor-mode {
-  background: radial-gradient(ellipse at 50% 46%, #1D211B 0%, #121511 56%, #0B0D0B 100%);
-  backdrop-filter: none;
+  background: radial-gradient(ellipse at 50% 42%, rgba(16, 24, 46, 0.72) 0%, rgba(9, 13, 24, 0.88) 58%, rgba(6, 8, 15, 0.96) 100%);
+  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
   padding: 0;
 }
 .immersive-stage.reactor-mode .stage-topbar {
@@ -1256,17 +1257,23 @@ button { cursor: pointer; border: none; background: none; }
   gap: 12px;
 }
 .immersive-stage.reactor-mode .stage-mode-tabs {
-  background: rgba(20, 24, 19, 0.72);
-  border-color: rgba(226, 220, 178, 0.14);
+  background: var(--glass-bg-strong);
+  border-color: var(--glass-border);
+  backdrop-filter: blur(18px);
 }
 .immersive-stage.reactor-mode .stage-mode-tab.active {
-  background: #DFD58E;
-  color: #121511;
-  box-shadow: 0 4px 14px rgba(223, 213, 142, 0.25);
+  background: var(--accent);
+  color: #060913;
+  font-weight: 600;
+  box-shadow: 0 4px 16px rgba(var(--accent-rgb), 0.36);
 }
 .immersive-stage.reactor-mode .stage-close-btn {
-  background: rgba(20, 24, 19, 0.72);
-  border: 1px solid rgba(226, 220, 178, 0.14);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  color: var(--text);
+}
+.immersive-stage.reactor-mode .stage-close-btn:hover {
+  border-color: rgba(var(--accent-rgb), 0.45);
 }
 
 .reactor-status-pill {
@@ -1275,22 +1282,23 @@ button { cursor: pointer; border: none; background: none; }
   gap: 7px;
   font-family: "Consolas", "JetBrains Mono", monospace;
   font-size: 12px;
-  color: rgba(226, 224, 206, 0.78);
+  color: var(--text-2);
   padding: 6px 12px;
   border-radius: 999px;
-  background: rgba(18, 21, 17, 0.66);
-  border: 1px solid rgba(226, 220, 178, 0.12);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(16px);
 }
 .reactor-status-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #D6C96E;
-  box-shadow: 0 0 8px rgba(214, 201, 110, 0.85);
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.9);
 }
 .reactor-status-pill.playing .reactor-status-dot {
-  background: #8BE28B;
-  box-shadow: 0 0 10px rgba(139, 226, 139, 0.9);
+  background: #4ADE80;
+  box-shadow: 0 0 11px rgba(74, 222, 128, 0.95);
 }
 
 .stage-3d-arena {
@@ -1321,7 +1329,7 @@ button { cursor: pointer; border: none; background: none; }
   font-family: "Consolas", "JetBrains Mono", monospace;
   font-size: 10.5px;
   letter-spacing: 2.2px;
-  color: rgba(206, 208, 190, 0.44);
+  color: rgba(var(--accent-rgb), 0.72);
   margin-bottom: 5px;
 }
 .reactor-title-row {
@@ -1333,19 +1341,19 @@ button { cursor: pointer; border: none; background: none; }
   font-size: 20px;
   font-weight: 700;
   letter-spacing: 1px;
-  color: rgba(240, 238, 222, 0.92);
+  color: var(--text);
 }
 .reactor-title-core {
   font-family: "Consolas", "JetBrains Mono", monospace;
   font-size: 12px;
   letter-spacing: 1.4px;
-  color: rgba(206, 208, 190, 0.48);
+  color: var(--text-3);
 }
 .reactor-track-sub {
   margin-top: 6px;
   font-size: 12px;
-  color: rgba(226, 218, 162, 0.72);
-  max-width: 360px;
+  color: var(--text-2);
+  max-width: 380px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1365,11 +1373,12 @@ button { cursor: pointer; border: none; background: none; }
   font-family: "Consolas", "JetBrains Mono", monospace;
   font-size: 11px;
   letter-spacing: 2px;
-  color: rgba(206, 208, 190, 0.56);
+  color: var(--text-2);
+  opacity: 0.75;
 }
 .reactor-gesture-hint {
   font-size: 11.5px;
-  color: rgba(206, 208, 190, 0.36);
+  color: var(--text-3);
 }
 
 .reactor-corner-br {
@@ -1391,7 +1400,7 @@ button { cursor: pointer; border: none; background: none; }
 }
 .reactor-amp-title {
   font-size: 11px;
-  color: rgba(206, 208, 190, 0.58);
+  color: var(--text-2);
   padding-right: 14px;
 }
 .reactor-amp-scale {
@@ -1401,15 +1410,16 @@ button { cursor: pointer; border: none; background: none; }
   column-gap: 6px;
   align-items: center;
   font-size: 10.5px;
-  color: rgba(206, 208, 190, 0.54);
+  color: var(--text-3);
 }
 .reactor-amp-bar {
   grid-column: 1;
   grid-row: 1 / span 2;
   width: 3px;
-  height: 52px;
+  height: 54px;
   border-radius: 2px;
-  background: linear-gradient(180deg, #F2E8A2 0%, #B7B685 48%, #3F473E 100%);
+  background: linear-gradient(180deg, #F8FBFF 0%, rgb(var(--accent-rgb)) 42%, rgba(99, 102, 241, 0.85) 75%, rgba(28, 38, 64, 0.8) 100%);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.35);
 }
 .reactor-amp-scale span:first-child { grid-column: 2; grid-row: 1; align-self: start; }
 .reactor-amp-scale span:last-child { grid-column: 2; grid-row: 2; align-self: end; }
@@ -1417,6 +1427,8 @@ button { cursor: pointer; border: none; background: none; }
 .reactor-hud-controls {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
 }
 .reactor-ctrl-btn {
@@ -1424,23 +1436,25 @@ button { cursor: pointer; border: none; background: none; }
   padding: 0 11px;
   border-radius: 999px;
   font-size: 12px;
-  color: rgba(226, 224, 206, 0.78);
-  background: rgba(20, 24, 19, 0.72);
-  border: 1px solid rgba(226, 220, 178, 0.14);
-  transition: background 0.16s, color 0.16s, border-color 0.16s;
+  color: var(--text-2);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(14px);
+  transition: background 0.16s, color 0.16s, border-color 0.16s, box-shadow 0.16s;
 }
 .reactor-ctrl-btn:hover {
-  color: #F4E99E;
-  border-color: rgba(244, 233, 158, 0.36);
+  color: var(--text);
+  border-color: rgba(var(--accent-rgb), 0.45);
 }
 .reactor-ctrl-btn.active {
-  background: rgba(223, 213, 142, 0.16);
-  color: #F2E8A2;
-  border-color: rgba(242, 232, 162, 0.38);
+  background: rgba(var(--accent-rgb), 0.18);
+  color: var(--text);
+  border-color: rgba(var(--accent-rgb), 0.55);
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.22);
 }
 .reactor-offset-group {
-  background: rgba(20, 24, 19, 0.72);
-  border: 1px solid rgba(226, 220, 178, 0.12);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
   border-radius: 999px;
   padding: 2px 6px;
 }

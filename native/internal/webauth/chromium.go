@@ -30,7 +30,7 @@ func chromiumAuthorize(ctx context.Context, flow Flow, authorizeURL string, head
 	if binary == "" {
 		return "", errors.New("compatible authorization browser not installed")
 	}
-	dir, err := os.MkdirTemp("", "hwmusic-auth-")
+	dir, err := makeTempAuthDir("hwmusic-auth-")
 	if err != nil {
 		return "", errors.New("temporary browser profile unavailable")
 	}

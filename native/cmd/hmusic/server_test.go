@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"tinglan/native/internal/audio"
@@ -50,6 +53,9 @@ func TestServerAuthAndEndpoints(t *testing.T) {
 	}
 	if snap.AppName != "H音乐厅" {
 		t.Fatalf("AppName = %q, want H音乐厅", snap.AppName)
+	}
+	if snap.DataDir != profile {
+		t.Fatalf("snap.DataDir = %q, want %q", snap.DataDir, profile)
 	}
 	if len(snap.EQPresets) < 8 {
 		t.Fatalf("EQPresets len = %d, want >= 8", len(snap.EQPresets))
@@ -144,5 +150,30 @@ func TestServerAuthAndEndpoints(t *testing.T) {
 	setResp.Body.Close()
 	if engine.CloseToTray() {
 		t.Fatal("expected CloseToTray=false after update")
+	}
+}
+
+func TestDefaultProfileDirLivesNextToExecutable(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatalf("os.Executable: %v", err)
+	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil && resolved != "" {
+		exe = resolved
+	}
+	want := filepath.Join(filepath.Dir(exe), "data")
+
+	got, err := defaultProfileDir()
+	if err != nil {
+		t.Fatalf("defaultProfileDir: %v", err)
+	}
+	if got != want {
+		t.Fatalf("defaultProfileDir = %q, want %q", got, want)
+	}
+	if cfgDir, err := os.UserConfigDir(); err == nil && cfgDir != "" {
+		cleanCfg := strings.ToLower(filepath.Clean(cfgDir)) + string(filepath.Separator)
+		if strings.HasPrefix(strings.ToLower(got), cleanCfg) {
+			t.Fatalf("defaultProfileDir %q must not live inside UserConfigDir %q", got, cfgDir)
+		}
 	}
 }

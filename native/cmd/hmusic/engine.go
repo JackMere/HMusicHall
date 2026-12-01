@@ -23,6 +23,7 @@ import (
 	"tinglan/native/internal/resource"
 	"tinglan/native/internal/source"
 	"tinglan/native/internal/storage"
+	"tinglan/native/internal/webauth"
 )
 
 // Engine owns the application state, canonical SQLite library, direct Huawei
@@ -92,6 +93,7 @@ type EngineSnapshot struct {
 	CloseToTray    bool                `json:"closeToTray"`
 	MiniMode       bool                `json:"miniMode"`
 	PetOpen        bool                `json:"petOpen"`
+	DataDir        string              `json:"dataDir,omitempty"`
 	StatusMessage  string              `json:"statusMessage,omitempty"`
 }
 
@@ -105,9 +107,10 @@ func NewEngine(profileDir string, enableMedia bool) (*Engine, error) {
 			return nil, err
 		}
 	}
-	if err := os.MkdirAll(profileDir, 0o700); err != nil {
+	if err := ensureDirWritable(profileDir); err != nil {
 		return nil, err
 	}
+	webauth.SetTempDir(filepath.Join(profileDir, "tmp"))
 	store := storage.New(profileDir)
 	settings, _ := store.LoadSettings()
 	settings.Sanitize()
@@ -179,12 +182,36 @@ func NewEngine(profileDir string, enableMedia bool) (*Engine, error) {
 }
 
 func defaultProfileDir() (string, error) {
-	_ = appmeta.MigrateDataDir()
-	base, err := os.UserConfigDir()
+	exe, err := os.Executable()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(base, filepath.FromSlash(appmeta.DataDir)), nil
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil && resolved != "" {
+		exe = resolved
+	}
+	return filepath.Join(filepath.Dir(exe), "data"), nil
+}
+
+func ensureDirWritable(dir string) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("create data dir: %w", err)
+	}
+	probe, err := os.CreateTemp(dir, ".write-test-*")
+	if err != nil {
+		return fmt.Errorf("data dir is not writable (please install to a user-writable directory): %w", err)
+	}
+	name := probe.Name()
+	_ = probe.Close()
+	_ = os.Remove(name)
+	return nil
+}
+
+// DataDir returns the resolved local data directory path.
+func (e *Engine) DataDir() string {
+	if e.store == nil {
+		return ""
+	}
+	return e.store.Dir()
 }
 
 // Close stops playback, closes the library database, and releases media hooks.
@@ -279,6 +306,7 @@ func (e *Engine) Snapshot() EngineSnapshot {
 		CloseToTray:   e.settings.CloseToTray,
 		MiniMode:      e.miniMode,
 		PetOpen:       e.petOpen,
+		DataDir:       e.DataDir(),
 		StatusMessage: e.lastStatusMsg,
 	}
 }
