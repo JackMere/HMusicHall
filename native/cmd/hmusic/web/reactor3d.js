@@ -6,21 +6,20 @@ const GRID_RADIUS_SQ = GRID_RADIUS * GRID_RADIUS;
 const GRID_SIZE = GRID_RADIUS * 2 + 1;
 const RING_TICK_COUNT = 72;
 const CHASSIS_SEGMENTS = 96;
+const MAX_GLYPH_QUADS = 260;
 
 const DEFAULT_YAW = 0.44;
 const DEFAULT_PITCH = 0.72;
 const DEFAULT_ZOOM = 1.02;
 
-// Normalized fixed directional light (upper front-left) and cool opposing rim light
 const KEY_LIGHT = { x: -0.52, y: 0.76, z: 0.39 };
 const RIM_LIGHT = { x: 0.68, y: 0.36, z: -0.64 };
 
-// Base acoustic column mineral-slate undertones (before theme-energy tinting)
 const OBSIDIAN_BASES = [
-  [24, 34, 56], // deep obsidian slate
-  [30, 42, 68], // midnight anodized titanium
-  [36, 52, 82], // brushed sapphire graphite
-  [28, 46, 74], // deep teal slate
+  [24, 34, 56],
+  [30, 42, 68],
+  [36, 52, 82],
+  [28, 46, 74],
 ];
 const PEARL_HIGH = [242, 248, 255];
 
@@ -78,7 +77,7 @@ function buildLattice() {
         baseColor: pickBaseColor(gx, gz),
         zoneTone: hash2d(gx * 1.3 + 5, gz * 1.7 - 9),
         amp: 0.08 + hash2d(gx + 3, gz - 7) * 0.14,
-        targetAmp: 0.12,
+        targetAmp: 0.14,
         phase: hash2d(gx * 2, gz * 2) * Math.PI * 2,
       };
       rods.push(rod);
@@ -127,7 +126,6 @@ export class Reactor3DStage {
     this.grid = grid;
     this.motes = buildDustMotes();
 
-    // Live aurora palette (lerped smoothly toward active album theme)
     const initPal = getAuroraPalette();
     this.pal = {
       c1: [...initPal.c1],
@@ -136,28 +134,32 @@ export class Reactor3DStage {
       accent: [...initPal.accent],
     };
 
-    // Perimeter bezel ticks
     this.ringStepCount = CHASSIS_SEGMENTS;
     this.ticks = [];
     for (let i = 0; i < RING_TICK_COUNT; i++) {
       const a0 = (i / RING_TICK_COUNT) * Math.PI * 2;
       const a1 = a0 + (Math.PI * 2) / RING_TICK_COUNT * 0.42;
-      this.ticks.push({ a0, a1, am: (a0 + a1) * 0.5 });
+      this.ticks.push({ a0, a1 });
     }
 
-    // Bass ripple shockwaves
     this.ripples = [];
     this.prevBass = 0;
     this.lastRippleAt = 0;
 
-    // Supersampled power-of-two (2048x1024) holographic lyric texture + WebGL perspective projector
+    // Power-of-two (2048x1024) padded per-character glyph atlas + batched WebGL renderer
     this.lyricCanvas = document.createElement('canvas');
     this.lyricCanvas.width = 2048;
     this.lyricCanvas.height = 1024;
     this.lyricCtx = this.lyricCanvas.getContext('2d');
+    this.glyphs = [];
+    this.glyphHeights = new Map();
+    this.activeBarMeta = null;
     this.lastLyricSig = '';
+    this.lastAtlasTrack = '';
+    this.lastAtlasLineIdx = -999;
     this.sweepNorm = 0.5;
     this.glState = this.initLyricGL();
+    this.lyricDirtyGL = true;
 
     // Camera & orbit state
     this.yaw = DEFAULT_YAW;
@@ -192,6 +194,11 @@ export class Reactor3DStage {
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.rafId = 0;
     this.time = 0;
+
+    this.debugStats = { glyphCount: 0, minY: 0, maxY: 0, spreadY: 0, sampleYs: [] };
+    if (typeof window !== 'undefined') {
+      window.__hmusicReactorDebug = () => this.debugStats;
+    }
 
     this.bindInput();
     this.observeResize();
@@ -354,11 +361,10 @@ export class Reactor3DStage {
     this.mid = avgRange(this.bins, 6, 17);
     this.treble = avgRange(this.bins, 18, 31);
 
-    // Trigger subtle concentric acoustic ripple on bass transients
     const now = performance.now();
-    if (this.playing && this.bass > 0.34 && this.bass - this.prevBass > 0.065 && now - this.lastRippleAt > 260) {
+    if (this.playing && this.bass > 0.32 && this.bass - this.prevBass > 0.06 && now - this.lastRippleAt > 240) {
       this.lastRippleAt = now;
-      this.ripples.push({ r: 1.5, alpha: 0.72, speed: 9.5 + this.bass * 6 });
+      this.ripples.push({ r: 1.5, alpha: 0.78, speed: 9.5 + this.bass * 6.5 });
       if (this.ripples.length > 6) this.ripples.shift();
     }
     this.prevBass = this.bass;
@@ -389,6 +395,36 @@ export class Reactor3DStage {
     }
   }
 
+  sampleFieldAmp(wx, wz) {
+    const gx = Math.floor(wx);
+    const gz = Math.floor(wz);
+    const fx = wx - gx;
+    const fz = wz - gz;
+    let sum = 0;
+    let wSum = 0;
+    for (let dx = 0; dx <= 1; dx++) {
+      const ix = gx + dx + GRID_RADIUS;
+      if (ix < 0 || ix >= GRID_SIZE) continue;
+      const wxW = dx === 0 ? 1 - fx : fx;
+      const row = this.grid[ix];
+      for (let dz = 0; dz <= 1; dz++) {
+        const iz = gz + dz + GRID_RADIUS;
+        if (iz < 0 || iz >= GRID_SIZE) continue;
+        const rod = row[iz];
+        if (!rod) continue;
+        const w = wxW * (dz === 0 ? 1 - fz : fz);
+        sum += rod.amp * w;
+        wSum += w;
+      }
+    }
+    if (wSum <= 0.001) return 0.12 + this.bass * 0.22;
+    return sum / wSum;
+  }
+
+  sampleFieldHeight(wx, wz) {
+    return 0.35 + this.sampleFieldAmp(wx, wz) * 3.55;
+  }
+
   renderLyricTexture(force = false) {
     const pos = this.currentLyricTime();
     const lines = this.lyrics;
@@ -416,7 +452,7 @@ export class Reactor3DStage {
         weightedDone += f;
       }
       this.sweepNorm = words.length > 0 ? clamp(weightedDone / words.length, 0, 1) : 0.5;
-      wordStateKey = wordFracs.map((v) => Math.round(v * 20)).join(',');
+      wordStateKey = wordFracs.map((v) => Math.round(v * 16)).join(',');
     } else if (activeLine) {
       const lineStart = Math.max(0, activeLine.time);
       const lineEnd = idx + 1 < lines.length && lines[idx + 1].time > lineStart
@@ -424,7 +460,7 @@ export class Reactor3DStage {
         : lineStart + 4.0;
       const lineFrac = clamp((pos - lineStart) / Math.max(0.4, lineEnd - lineStart), 0, 1);
       this.sweepNorm = lineFrac;
-      wordStateKey = `line:${Math.round(lineFrac * 30)}`;
+      wordStateKey = `line:${Math.round(lineFrac * 32)}`;
     } else {
       this.sweepNorm = 0.5;
     }
@@ -436,189 +472,317 @@ export class Reactor3DStage {
     this.lastLyricSig = sig;
     this.lyricDirtyGL = true;
 
+    if (trackKey !== this.lastAtlasTrack || idx !== this.lastAtlasLineIdx) {
+      this.glyphHeights.clear();
+      this.lastAtlasTrack = trackKey;
+      this.lastAtlasLineIdx = idx;
+    }
+
     const ctx = this.lyricCtx;
     const W = this.lyricCanvas.width;
     const H = this.lyricCanvas.height;
-    const cx = W * 0.5;
-    const accentGlow = rgbStr(this.pal.accent, 0.82);
-    const accentSoft = rgbStr(this.pal.accent, 0.34);
-
     ctx.clearRect(0, 0, W, H);
 
-    // Wide feather depth vignette in midnight indigo (reaches 0 cleanly with zero visible oval edge)
-    ctx.save();
-    ctx.translate(cx, H * 0.5);
-    ctx.scale(1, H / W);
-    const veilR = W * 0.48;
-    const veil = ctx.createRadialGradient(0, 0, W * 0.04, 0, 0, veilR);
-    veil.addColorStop(0, 'rgba(6, 10, 22, 0.50)');
-    veil.addColorStop(0.48, 'rgba(6, 10, 22, 0.24)');
-    veil.addColorStop(0.84, 'rgba(6, 10, 22, 0.05)');
-    veil.addColorStop(1, 'rgba(6, 10, 22, 0)');
-    ctx.fillStyle = veil;
-    ctx.beginPath();
-    ctx.arc(0, 0, veilR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
     const fontFamily = '"HarmonyOS Sans SC", "MiSans", "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif';
+    const accentGlow = rgbStr(this.pal.accent, 0.88);
+    const accentSoft = rgbStr(this.pal.accent, 0.42);
+    const worldPerPx = 27.6 / 1920; // ~0.014375 world units per atlas px
 
-    const drawCleanText = (text, x, y, font, fillStyle, glowColor, glowBlur) => {
-      ctx.font = font;
-      // Subtle ambient dark shadow for contrast against bright cyan rods without cartoon outline
-      ctx.shadowColor = 'rgba(4, 7, 16, 0.88)';
-      ctx.shadowBlur = 14;
-      ctx.shadowOffsetY = 3;
-      ctx.fillStyle = fillStyle;
-      ctx.fillText(text, x, y);
-      if (glowColor) {
-        ctx.shadowColor = glowColor;
-        ctx.shadowBlur = glowBlur;
-        ctx.shadowOffsetY = 0;
-        ctx.fillText(text, x, y);
-      }
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetY = 0;
-    };
-
+    // Build structured line descriptors with per-character fill/glow fractions
+    const lineSpecs = [];
     if (!this.track) {
-      drawCleanText(
-        'H音乐厅 · 709 通道全息声场',
-        cx,
-        H * 0.43,
-        `700 92px ${fontFamily}`,
-        'rgba(248, 251, 255, 0.98)',
-        accentGlow,
-        30
-      );
-      drawCleanText(
-        '选择一首歌，让同步歌词与极光频谱在 3D 声场阵列上共鸣律动',
-        cx,
-        H * 0.60,
-        `500 42px ${fontFamily}`,
-        'rgba(210, 230, 255, 0.88)',
-        accentSoft,
-        14
-      );
-      return;
-    }
-
-    if (!lines || lines.length === 0) {
-      drawCleanText(
-        this.fitText(ctx, this.track.title || '正在播放', W - 180, `700 96px ${fontFamily}`),
-        cx,
-        H * 0.43,
-        `700 96px ${fontFamily}`,
-        'rgba(248, 251, 255, 0.98)',
-        accentGlow,
-        30
-      );
+      const titleChars = Array.from('H音乐厅 · 709 通道全息声场');
+      lineSpecs.push({
+        role: 'main',
+        vCenter: 0.75,
+        clearance: 0.65,
+        bounceScale: 1.0,
+        fontSize: 82,
+        weight: 700,
+        maxPxW: 1740,
+        baseFill: 'rgba(248, 251, 255, 0.98)',
+        glowColor: accentGlow,
+        glowBlur: 24,
+        chars: titleChars.map((ch) => ({ ch, sung: 1.0 })),
+      });
+      const subChars = Array.from('选择一首歌，让同步歌词与极光频谱在声场上逐字律动');
+      lineSpecs.push({
+        role: 'sub',
+        vCenter: -2.05,
+        clearance: 0.46,
+        bounceScale: 0.85,
+        fontSize: 38,
+        weight: 500,
+        maxPxW: 1680,
+        baseFill: 'rgba(210, 230, 255, 0.88)',
+        glowColor: accentSoft,
+        glowBlur: 12,
+        chars: subChars.map((ch) => ({ ch, sung: 0.0 })),
+      });
+      this.activeBarMeta = null;
+    } else if (!lines || lines.length === 0) {
+      const titleFont = `700 84px ${fontFamily}`;
+      const titleTxt = this.fitText(ctx, this.track.title || '正在播放', 1720, titleFont);
+      lineSpecs.push({
+        role: 'main',
+        vCenter: 0.75,
+        clearance: 0.65,
+        bounceScale: 1.0,
+        fontSize: 84,
+        weight: 700,
+        maxPxW: 1720,
+        baseFill: 'rgba(248, 251, 255, 0.98)',
+        glowColor: accentGlow,
+        glowBlur: 24,
+        chars: Array.from(titleTxt).map((ch) => ({ ch, sung: 1.0 })),
+      });
       const artist = Array.isArray(this.track.artists) && this.track.artists.length
         ? this.track.artists.map((a) => a.name).filter(Boolean).join(' / ')
         : 'H音乐厅 · CORE 01';
-      drawCleanText(
-        this.fitText(ctx, `${artist} · 纯音乐 / 全息声场共鸣中`, W - 200, `500 42px ${fontFamily}`),
-        cx,
-        H * 0.60,
-        `500 42px ${fontFamily}`,
-        'rgba(210, 230, 255, 0.88)',
-        accentSoft,
-        14
-      );
-      return;
-    }
-
-    // Previous lyric line
-    if (prevLine?.text) {
-      const prevFont = `500 44px ${fontFamily}`;
-      const prevStr = this.fitText(ctx, prevLine.text, W - 220, prevFont);
-      drawCleanText(prevStr, cx, 210, prevFont, 'rgba(196, 212, 240, 0.44)', null, 0);
-    }
-
-    // Active lyric line + progress hairline
-    const mainText = activeLine?.text || this.track.title || '♪ 准备歌唱';
-    const subText = activeLine?.translation || activeLine?.romanization || '';
-    const mainY = subText ? 462 : 512;
-
-    let fontSize = 104;
-    let activeFont = `700 ${fontSize}px ${fontFamily}`;
-    ctx.font = activeFont;
-    while (ctx.measureText(mainText).width > W - 180 && fontSize > 52) {
-      fontSize -= 2;
-      activeFont = `700 ${fontSize}px ${fontFamily}`;
-      ctx.font = activeFont;
-    }
-
-    if (activeLine && Array.isArray(activeLine.words) && activeLine.words.length > 0 && wordFracs) {
-      const words = activeLine.words;
-      const widths = words.map((w) => ctx.measureText(w.text || '').width);
-      const totalWidth = widths.reduce((a, b) => a + b, 0);
-      let cursorX = cx - totalWidth * 0.5;
-      ctx.textAlign = 'left';
-
-      for (let i = 0; i < words.length; i++) {
-        const wText = words[i].text || '';
-        const ww = widths[i];
-        const frac = wordFracs[i];
-        drawCleanText(wText, cursorX, mainY, activeFont, 'rgba(220, 234, 255, 0.44)', null, 0);
-
-        if (frac > 0.01) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(cursorX - 4, mainY - fontSize * 0.78, ww * frac + 6, fontSize * 1.56);
-          ctx.clip();
-          drawCleanText(wText, cursorX, mainY, activeFont, '#FFFFFF', accentGlow, 28);
-          ctx.restore();
-        }
-        cursorX += ww;
-      }
-      ctx.textAlign = 'center';
-    } else if (activeLine) {
-      const fullW = ctx.measureText(mainText).width;
-      const startX = cx - fullW * 0.5;
-      drawCleanText(mainText, cx, mainY, activeFont, 'rgba(220, 234, 255, 0.46)', null, 0);
-
-      const sweepW = fullW * clamp(this.sweepNorm, 0.08, 1);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(startX - 8, mainY - fontSize * 0.78, sweepW + 16, fontSize * 1.56);
-      ctx.clip();
-      drawCleanText(mainText, cx, mainY, activeFont, '#FFFFFF', accentGlow, 28);
-      ctx.restore();
+      const subFont = `500 38px ${fontFamily}`;
+      const subTxt = this.fitText(ctx, `${artist} · 纯音乐 / 全息声场共鸣中`, 1680, subFont);
+      lineSpecs.push({
+        role: 'sub',
+        vCenter: -2.05,
+        clearance: 0.46,
+        bounceScale: 0.85,
+        fontSize: 38,
+        weight: 500,
+        maxPxW: 1680,
+        baseFill: 'rgba(210, 230, 255, 0.88)',
+        glowColor: accentSoft,
+        glowBlur: 12,
+        chars: Array.from(subTxt).map((ch) => ({ ch, sung: 0.0 })),
+      });
+      this.activeBarMeta = null;
     } else {
-      drawCleanText(mainText, cx, mainY, activeFont, '#FFFFFF', accentGlow, 26);
+      if (prevLine?.text) {
+        const pf = `500 38px ${fontFamily}`;
+        const pt = this.fitText(ctx, prevLine.text, 1600, pf);
+        lineSpecs.push({
+          role: 'prev',
+          vCenter: 4.15,
+          clearance: 0.44,
+          bounceScale: 0.75,
+          fontSize: 38,
+          weight: 500,
+          maxPxW: 1600,
+          baseFill: 'rgba(198, 214, 242, 0.48)',
+          glowColor: null,
+          glowBlur: 0,
+          chars: Array.from(pt).map((ch) => ({ ch, sung: 0.0 })),
+        });
+      }
+
+      const mainText = activeLine?.text || this.track.title || '♪ 准备歌唱';
+      const subText = activeLine?.translation || activeLine?.romanization || '';
+      const charList = [];
+      if (activeLine && Array.isArray(activeLine.words) && activeLine.words.length > 0 && wordFracs) {
+        for (let wi = 0; wi < activeLine.words.length; wi++) {
+          const w = activeLine.words[wi];
+          const wf = wordFracs[wi];
+          for (const ch of Array.from(w.text || '')) {
+            charList.push({ ch, sung: wf });
+          }
+        }
+      } else {
+        const rawChars = Array.from(mainText);
+        const total = Math.max(1, rawChars.length);
+        for (let ci = 0; ci < rawChars.length; ci++) {
+          const f = activeLine ? clamp(this.sweepNorm * total - ci, 0, 1) : 1.0;
+          charList.push({ ch: rawChars[ci], sung: f });
+        }
+      }
+
+      lineSpecs.push({
+        role: 'main',
+        vCenter: subText ? 0.75 : 0.25,
+        clearance: 0.68,
+        bounceScale: 1.05,
+        fontSize: 88,
+        weight: 700,
+        maxPxW: 1740,
+        minFontSize: 48,
+        baseFill: 'rgba(220, 234, 255, 0.48)',
+        activeFill: '#FFFFFF',
+        glowColor: accentGlow,
+        glowBlur: 24,
+        chars: charList,
+      });
+
+      if (subText) {
+        const sf = `500 38px ${fontFamily}`;
+        const st = this.fitText(ctx, subText, 1620, sf);
+        lineSpecs.push({
+          role: 'sub',
+          vCenter: -1.85,
+          clearance: 0.46,
+          bounceScale: 0.82,
+          fontSize: 38,
+          weight: 500,
+          maxPxW: 1620,
+          baseFill: 'rgba(196, 224, 255, 0.90)',
+          glowColor: accentSoft,
+          glowBlur: 10,
+          chars: Array.from(st).map((ch) => ({ ch, sung: 0.0 })),
+        });
+      }
+
+      if (nextLine?.text) {
+        const nf = `500 38px ${fontFamily}`;
+        const nt = this.fitText(ctx, nextLine.text, 1600, nf);
+        lineSpecs.push({
+          role: 'next',
+          vCenter: -4.25,
+          clearance: 0.44,
+          bounceScale: 0.75,
+          fontSize: 38,
+          weight: 500,
+          maxPxW: 1600,
+          baseFill: 'rgba(198, 214, 242, 0.48)',
+          glowColor: null,
+          glowBlur: 0,
+          chars: Array.from(nt).map((ch) => ({ ch, sung: 0.0 })),
+        });
+      }
     }
 
-    // Sleek luminous hairline bar beneath the active line
-    const barW = Math.min(640, Math.max(240, ctx.measureText(mainText).width * 0.72));
-    const barY = subText ? mainY + 62 : mainY + 68;
-    ctx.fillStyle = 'rgba(180, 206, 248, 0.14)';
-    ctx.fillRect(cx - barW * 0.5, barY, barW, 3);
-    const fillW = barW * clamp(this.sweepNorm, 0.03, 1);
-    const barGrad = ctx.createLinearGradient(cx - barW * 0.5, barY, cx - barW * 0.5 + fillW, barY);
-    barGrad.addColorStop(0, rgbStr(this.pal.c2, 0.9));
-    barGrad.addColorStop(1, rgbStr(this.pal.accent, 1));
-    ctx.shadowColor = accentGlow;
-    ctx.shadowBlur = 12;
-    ctx.fillStyle = barGrad;
-    ctx.fillRect(cx - barW * 0.5, barY, fillW, 3);
-    ctx.shadowBlur = 0;
+    // Shelf-pack every non-whitespace character into isolated padded cells on the 2048x1024 atlas
+    const packedGlyphs = [];
+    let shelfX = 8;
+    let shelfY = 8;
+    let shelfH = 0;
 
-    // Translation / romanization subtitle
-    if (subText) {
-      const subFont = `500 42px ${fontFamily}`;
-      const subStr = this.fitText(ctx, subText, W - 220, subFont);
-      drawCleanText(subStr, cx, 608, subFont, 'rgba(196, 224, 255, 0.88)', accentSoft, 10);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (const spec of lineSpecs) {
+      let fontSize = spec.fontSize;
+      const minSize = spec.minFontSize || 34;
+      let fontStr = `${spec.weight} ${fontSize}px ${fontFamily}`;
+      ctx.font = fontStr;
+      let lineChars = spec.chars;
+
+      const joined = lineChars.map((c) => c.ch).join('');
+      while (ctx.measureText(joined).width > spec.maxPxW && fontSize > minSize) {
+        fontSize -= 2;
+        fontStr = `${spec.weight} ${fontSize}px ${fontFamily}`;
+        ctx.font = fontStr;
+      }
+      if (ctx.measureText(joined).width > spec.maxPxW) {
+        const fitted = this.fitText(ctx, joined, spec.maxPxW, fontStr);
+        const fittedArr = Array.from(fitted);
+        const nextChars = [];
+        for (let i = 0; i < fittedArr.length; i++) {
+          const src = i < lineChars.length ? lineChars[i] : lineChars[lineChars.length - 1];
+          nextChars.push({ ch: fittedArr[i], sung: src ? src.sung : 0 });
+        }
+        lineChars = nextChars;
+      }
+
+      const advs = lineChars.map((c) => ctx.measureText(c.ch).width);
+      const totalAdv = advs.reduce((a, b) => a + b, 0);
+
+      if (spec.role === 'main') {
+        const barHalf = clamp(totalAdv * 0.42 * worldPerPx, 3.2, 11.2);
+        this.activeBarMeta = {
+          halfU: barHalf,
+          vPos: spec.vCenter - 1.25,
+          sweep: clamp(this.sweepNorm, 0.04, 1),
+        };
+      }
+
+      const padX = clamp(Math.round(fontSize * 0.28), 14, 26);
+      const padY = clamp(Math.round(fontSize * 0.34), 16, 30);
+      const cellH = Math.ceil(fontSize * 1.18) + padY * 2;
+
+      let cursorPx = -totalAdv * 0.5;
+      for (let ci = 0; ci < lineChars.length; ci++) {
+        const { ch, sung } = lineChars[ci];
+        const adv = advs[ci];
+        const uCenter = (cursorPx + adv * 0.5) * worldPerPx;
+        cursorPx += adv;
+
+        if (!ch || /^\s$/.test(ch)) {
+          continue;
+        }
+
+        const cellW = Math.ceil(adv) + padX * 2;
+        if (shelfX + cellW > W - 8) {
+          shelfX = 8;
+          shelfY += shelfH + 6;
+          shelfH = 0;
+        }
+        if (shelfY + cellH > H - 4) {
+          break;
+        }
+
+        const drawX = shelfX + cellW * 0.5;
+        const drawY = shelfY + cellH * 0.5;
+        ctx.font = fontStr;
+
+        // Draw base layer with dark depth cushion (no cartoon outline)
+        ctx.shadowColor = 'rgba(4, 7, 16, 0.90)';
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 2;
+        ctx.fillStyle = sung > 0.98 && spec.activeFill ? spec.activeFill : spec.baseFill;
+        ctx.fillText(ch, drawX, drawY);
+
+        if (sung > 0.01 && spec.activeFill) {
+          if (sung < 0.99) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(drawX - adv * 0.5 - 3, shelfY, adv * sung + 5, cellH);
+            ctx.clip();
+            ctx.shadowColor = spec.glowColor || accentGlow;
+            ctx.shadowBlur = spec.glowBlur || 24;
+            ctx.shadowOffsetY = 0;
+            ctx.fillStyle = spec.activeFill;
+            ctx.fillText(ch, drawX, drawY);
+            ctx.restore();
+          } else {
+            ctx.shadowColor = spec.glowColor || accentGlow;
+            ctx.shadowBlur = spec.glowBlur || 24;
+            ctx.shadowOffsetY = 0;
+            ctx.fillStyle = spec.activeFill;
+            ctx.fillText(ch, drawX, drawY);
+          }
+        } else if (spec.glowColor) {
+          ctx.shadowColor = spec.glowColor;
+          ctx.shadowBlur = spec.glowBlur || 12;
+          ctx.shadowOffsetY = 0;
+          ctx.fillStyle = spec.baseFill;
+          ctx.fillText(ch, drawX, drawY);
+        }
+
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        const key = `${spec.role}:${ci}`;
+        packedGlyphs.push({
+          key,
+          role: spec.role,
+          charIndex: ci,
+          uCenter,
+          vCenter: spec.vCenter,
+          clearance: spec.clearance,
+          bounceScale: spec.bounceScale,
+          worldW: cellW * worldPerPx,
+          worldH: cellH * worldPerPx,
+          u0: shelfX / W,
+          v0: shelfY / H,
+          u1: (shelfX + cellW) / W,
+          v1: (shelfY + cellH) / H,
+          sung,
+          ySmooth: this.glyphHeights.get(key) ?? null,
+        });
+
+        shelfX += cellW + 6;
+        if (cellH > shelfH) shelfH = cellH;
+      }
     }
 
-    // Next lyric line preview
-    if (nextLine?.text) {
-      const nextFont = `500 44px ${fontFamily}`;
-      const nextStr = this.fitText(ctx, nextLine.text, W - 220, nextFont);
-      drawCleanText(nextStr, cx, 810, nextFont, 'rgba(196, 212, 240, 0.44)', null, 0);
-    }
+    this.glyphs = packedGlyphs;
   }
 
   initLyricGL() {
@@ -667,9 +831,25 @@ export class Reactor3DStage {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
 
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(20), gl.DYNAMIC_DRAW);
+    const vbo = gl.createBuffer();
+    const verts = new Float32Array(MAX_GLYPH_QUADS * 4 * 5);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, verts.byteLength, gl.DYNAMIC_DRAW);
+
+    const indices = new Uint16Array(MAX_GLYPH_QUADS * 6);
+    for (let i = 0; i < MAX_GLYPH_QUADS; i++) {
+      const vBase = i * 4;
+      const iBase = i * 6;
+      indices[iBase + 0] = vBase + 0;
+      indices[iBase + 1] = vBase + 1;
+      indices[iBase + 2] = vBase + 2;
+      indices[iBase + 3] = vBase + 2;
+      indices[iBase + 4] = vBase + 1;
+      indices[iBase + 5] = vBase + 3;
+    }
+    const ibo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
 
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -687,7 +867,9 @@ export class Reactor3DStage {
       canvas: glCanvas,
       gl,
       prog,
-      buf,
+      vbo,
+      ibo,
+      verts,
       tex,
       aPos: gl.getAttribLocation(prog, 'aPos'),
       aUV: gl.getAttribLocation(prog, 'aUV'),
@@ -765,48 +947,54 @@ export class Reactor3DStage {
 
     for (let i = 0; i < this.rods.length; i++) {
       const rod = this.rods[i];
+      const u = rod.gx * cosY - rod.gz * sinY;
+      const v = -(rod.gx * sinY + rod.gz * cosY);
       let target;
 
       if (this.playing) {
-        const binF = rod.rn * 30;
-        const b0 = clamp(Math.floor(binF), 0, 30);
-        const frac = binF - b0;
-        const spec = this.bins[b0] * (1 - frac) + this.bins[b0 + 1] * frac;
-        const ripple = Math.sin(rod.r * 0.60 - t * 4.5) * 0.5 + 0.5;
-        const angular = Math.cos(rod.theta * 3 + t * 1.65) * 0.14 + 0.14;
-        const coreBoost = (1 - rod.rn) * this.bass * 0.52;
-        target = 0.11 + spec * 0.64 + ripple * (0.14 + this.mid * 0.32) + angular * (0.20 + this.treble * 0.48) + coreBoost;
+        // Blend radial concentric bands + left-to-right spatial frequency bands so
+        // different horizontal positions beneath the lyrics pulse independently.
+        const binRadF = rod.rn * 30;
+        const br0 = clamp(Math.floor(binRadF), 0, 30);
+        const radSpec = this.bins[br0] * (1 - (binRadF - br0)) + this.bins[br0 + 1] * (binRadF - br0);
+
+        const binHorizF = clamp((u + 14.5) / 29.0, 0, 1) * 30;
+        const bh0 = clamp(Math.floor(binHorizF), 0, 30);
+        const horizSpec = this.bins[bh0] * (1 - (binHorizF - bh0)) + this.bins[bh0 + 1] * (binHorizF - bh0);
+
+        const spec = radSpec * 0.45 + horizSpec * 0.55;
+        const travelWave = Math.sin(u * 0.34 - t * 4.4) * 0.5 + 0.5;
+        const radialWave = Math.sin(rod.r * 0.56 - t * 4.2) * 0.5 + 0.5;
+        const coreBoost = (1 - rod.rn) * this.bass * 0.42;
+        target = 0.08 + spec * 0.68 + travelWave * (0.14 + this.mid * 0.28) + radialWave * (0.08 + this.treble * 0.25) + coreBoost;
       } else {
-        // Sculpted idle aurora harmonic wave (rich 3D topography + cyan/rose highlights even on standby)
-        const w1 = Math.sin(rod.r * 0.46 - t * 1.45) * 0.5 + 0.5;
-        const w2 = Math.cos(rod.theta * 3 + rod.r * 0.28 - t * 0.95) * 0.5 + 0.5;
-        const w3 = Math.sin(rod.gx * 0.28 + rod.gz * 0.22 - t * 1.1) * 0.5 + 0.5;
-        target = 0.06 + w1 * 0.34 + w2 * 0.22 + w3 * 0.14;
+        // Sculpted idle harmonic travelling wave (left->right + radial standing wave) so
+        // different characters across the soundfield clearly undulate at different heights.
+        const waveLR = Math.sin(u * 0.38 - t * 2.25) * 0.5 + 0.5;
+        const waveRad = Math.sin(rod.r * 0.48 - t * 1.55) * 0.5 + 0.5;
+        const waveDiag = Math.cos(rod.theta * 3 + t * 0.9) * 0.5 + 0.5;
+        target = 0.06 + waveLR * 0.42 + waveRad * 0.24 + waveDiag * 0.10;
       }
 
-      // Add live bass ripple wave offset
       for (let k = 0; k < this.ripples.length; k++) {
         const rp = this.ripples[k];
         const dist = Math.abs(rod.r - rp.r);
-        if (dist < 1.8) {
-          target += (1 - dist / 1.8) * rp.alpha * 0.34;
+        if (dist < 1.9) {
+          target += (1 - dist / 1.9) * rp.alpha * 0.36;
         }
       }
 
-      // Subtle resonant lift beneath active lyric sweep
-      if (this.track) {
-        const u = rod.gx * cosY - rod.gz * sinY;
-        const v = -(rod.gx * sinY + rod.gz * cosY);
-        if (Math.abs(v - 0.15) < 4.5) {
-          const bandInfluence = Math.exp(-Math.pow((u - sweepU) / 4.2, 2)) * (1 - Math.abs(v - 0.15) / 4.5);
-          target += bandInfluence * (this.playing ? 0.24 : 0.12);
-        }
+      if (this.track && Math.abs(v - 0.15) < 4.5) {
+        const bandInfluence = Math.exp(-Math.pow((u - sweepU) / 4.0, 2)) * (1 - Math.abs(v - 0.15) / 4.5);
+        target += bandInfluence * (this.playing ? 0.24 : 0.12);
       }
 
       rod.targetAmp = clamp(target, 0.04, 1.0);
-      const speed = rod.targetAmp > rod.amp ? 14 : 6.5;
-      rod.amp += (rod.targetAmp - rod.amp) * clamp(dt * speed, 0.04, 0.45);
+      const speed = rod.targetAmp > rod.amp ? 15 : 7.0;
+      rod.amp += (rod.targetAmp - rod.amp) * clamp(dt * speed, 0.04, 0.48);
     }
+
+    this.lastDt = dt;
   }
 
   drawContainmentVessel(ctx, cam) {
@@ -831,7 +1019,6 @@ export class Reactor3DStage {
       }
     };
 
-    // Ambient aurora floor bloom directly beneath the hardware chassis
     const centerBase = this.projectPoint(0, -1.2, 0, cam);
     const bloomRadius = centerBase.s * (18.8 + this.bass * 1.4);
     const bloom = ctx.createRadialGradient(centerBase.x, centerBase.y, bloomRadius * 0.15, centerBase.x, centerBase.y, bloomRadius);
@@ -843,10 +1030,8 @@ export class Reactor3DStage {
     ctx.arc(centerBase.x, centerBase.y, bloomRadius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Soft cast shadow under deck
     drawDisc(17.5, -1.36, 'rgba(3, 5, 11, 0.78)', null);
 
-    // 3D Cylindrical Beveled Chassis Skirt (y = 0.02 down to y = -1.32) visible from every yaw/pitch
     const skirtSegs = [];
     const rOuter = 16.55;
     for (let i = 0; i < N; i++) {
@@ -857,8 +1042,7 @@ export class Reactor3DStage {
       const nz = Math.sin(am);
       const facing = nx * cam.sinY + nz * cam.cosY;
       if (facing < -0.18) continue;
-      const rz = rOuter * facing;
-      skirtSegs.push({ a0, a1, nx, nz, rz, facing });
+      skirtSegs.push({ a0, a1, nx, nz, rz: rOuter * facing, facing });
     }
     skirtSegs.sort((a, b) => a.rz - b.rz);
 
@@ -889,7 +1073,6 @@ export class Reactor3DStage {
       ctx.closePath();
       ctx.fill();
 
-      // Subtle glowing accent hairline along upper machined chassis groove
       const m0 = this.projectPoint(cos0 * (rOuter + 0.02), -0.32, sin0 * (rOuter + 0.02), cam);
       const m1 = this.projectPoint(cos1 * (rOuter + 0.02), -0.32, sin1 * (rOuter + 0.02), cam);
       ctx.strokeStyle = rgbStr(this.pal.accent, 0.14 + sg.facing * 0.22 + this.bass * 0.18);
@@ -900,18 +1083,15 @@ export class Reactor3DStage {
       ctx.stroke();
     }
 
-    // Upper stepped precision bezel & recessed core floor
     drawDisc(16.55, 0.02, '#0C1222', rgbStr(this.pal.accent, 0.28), 1.4);
     drawDisc(16.16, 0.08, null, 'rgba(184, 210, 248, 0.24)', 1.0);
     drawDisc(15.54, 0.0, '#090E1B', 'rgba(120, 148, 200, 0.25)', 1.0);
 
-    // Subtle expanding acoustic ripple rings inside core floor
     for (let k = 0; k < this.ripples.length; k++) {
       const rp = this.ripples[k];
       drawDisc(rp.r, 0.06, null, rgbStr(this.pal.accent, rp.alpha * 0.48), 1.4);
     }
 
-    // 72 spectrum-reactive crystal bezel ticks
     const rIn = 15.65;
     const rOut = 16.01;
     for (let i = 0; i < this.ticks.length; i++) {
@@ -946,7 +1126,6 @@ export class Reactor3DStage {
     const gzStart = gzStep > 0 ? -GRID_RADIUS : GRID_RADIUS;
     const boreSquash = Math.max(0.24, Math.sin(this.pitch));
 
-    // Directional lighting dot products per visible face normal
     const ndotlX = xFaceSign * KEY_LIGHT.x * 0.5 + 0.5;
     const rimX = clamp(xFaceSign * RIM_LIGHT.x, 0, 1);
     const ndotlZ = zFaceSign * KEY_LIGHT.z * 0.5 + 0.5;
@@ -968,7 +1147,7 @@ export class Reactor3DStage {
         const rod = row[gz + GRID_RADIUS];
         if (!rod) continue;
 
-        const hRod = 0.38 + rod.amp * 3.15;
+        const hRod = 0.35 + rod.amp * 3.55;
         const hSplit = hRod * 0.62;
         if (rod.r < 9 && hRod > maxCenterHeight) {
           maxCenterHeight = hRod;
@@ -987,7 +1166,6 @@ export class Reactor3DStage {
         const energyCol = mixArr(this.pal.c2, this.pal.accent, clamp((rod.amp - 0.14) * 1.15, 0, 1));
         const collarMix = clamp(rod.amp * 0.75, 0.08, 0.85);
 
-        // X-facing side wall (lower anodized AO base + upper luminous collar)
         const xFace = xFaceSign > 0 ? x1 : x0;
         const xtA = xFaceSign > 0 ? t10 : t00;
         const xtB = xFaceSign > 0 ? t11 : t01;
@@ -1014,7 +1192,6 @@ export class Reactor3DStage {
         ctx.closePath();
         ctx.fill();
 
-        // Z-facing side wall (lower anodized AO base + upper luminous collar)
         const zFace = zFaceSign > 0 ? z1 : z0;
         const ztA = zFaceSign > 0 ? t01 : t00;
         const ztB = zFaceSign > 0 ? t11 : t10;
@@ -1041,19 +1218,14 @@ export class Reactor3DStage {
         ctx.closePath();
         ctx.fill();
 
-        // Multi-zone obsidian / indigo / aurora-cyan / pearl-rose crystal cap contrast
         let capArr;
         if (rod.zoneTone < 0.28) {
-          // Deep obsidian slate anchor tiles with crisp rim energy
           capArr = mixArr([18, 25, 42], this.pal.c2, clamp(rod.amp * 0.55, 0, 0.55));
         } else if (rod.zoneTone < 0.62) {
-          // Sapphire indigo acoustic columns shifting smoothly toward cyan accent
           capArr = mixArr(rod.baseColor, this.pal.c2, clamp(0.24 + rod.amp * 0.58, 0, 0.85));
         } else if (rod.zoneTone < 0.88) {
-          // Aurora cyan crystal pillars
           capArr = mixArr([26, 52, 86], this.pal.accent, clamp(0.22 + rod.amp * 0.78, 0, 1));
         } else {
-          // Subtle warm aurora rose-violet accents
           capArr = mixArr([36, 36, 74], this.pal.c3, clamp(0.18 + rod.amp * 0.68, 0, 0.9));
         }
         if (rod.amp > 0.38) {
@@ -1072,12 +1244,10 @@ export class Reactor3DStage {
         ctx.closePath();
         ctx.fill();
 
-        // Crisp metallic chamfer edge on top cap
         ctx.strokeStyle = mixRgb([84, 114, 164], PEARL_HIGH, rod.amp * 0.85, 0.32 + rod.amp * 0.48);
         ctx.lineWidth = 0.85;
         ctx.stroke();
 
-        // Recessed micro-well + luminous optical waveguide core
         const tcX = (t00.x + t10.x + t11.x + t01.x) * 0.25;
         const tcY = (t00.y + t10.y + t11.y + t01.y) * 0.25;
         const boreR = Math.max(1.2, t11.s * 0.115);
@@ -1117,101 +1287,166 @@ export class Reactor3DStage {
   }
 
   drawProjectedLyrics(ctx, cam, centerRodPeak) {
-    const texW = this.lyricCanvas.width;
-    const texH = this.lyricCanvas.height;
+    if (this.glyphs.length === 0) return;
 
-    if (this.lyricProjection === 'floating') {
-      const floatBob = Math.sin(this.time * 1.5) * 0.14;
-      const anchor = this.projectPoint(0, Math.max(3.6, centerRodPeak + 1.85 + floatBob), 0, cam);
-      const scale = clamp((anchor.s / 24) * (0.96 + this.bass * 0.08), 0.48, 1.42);
-      const drawW = Math.min(this.width * 0.80, 760 * scale);
-      const drawH = drawW * (texH / texW);
-
-      // Holographic projection reflection halo on deck below floating lyrics
-      const floorAnchor = this.projectPoint(0, centerRodPeak + 0.25, 0, cam);
-      const haloR = drawW * 0.42;
-      ctx.save();
-      ctx.translate(floorAnchor.x, floorAnchor.y);
-      ctx.scale(1, Math.max(0.28, Math.sin(this.pitch) * 0.65));
-      const halo = ctx.createRadialGradient(0, 0, haloR * 0.1, 0, 0, haloR);
-      halo.addColorStop(0, rgbStr(this.pal.accent, 0.22 + this.mid * 0.12));
-      halo.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(0, 0, haloR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      ctx.save();
-      ctx.globalAlpha = 0.98;
-      ctx.drawImage(this.lyricCanvas, anchor.x - drawW * 0.5, anchor.y - drawH * 0.5, drawW, drawH);
-      ctx.restore();
-      return;
-    }
-
-    // Surface mode: angle-adaptive holographic lyric plane hovering cleanly above the array
-    // Lies flat from overhead angles, and gently pitches up toward the viewer at low horizon angles.
-    const tilt = clamp((0.68 - this.pitch) * 1.15, 0, 0.58);
-    const cosT = Math.cos(tilt);
-    const sinT = Math.sin(tilt);
-
-    const yPlane = clamp(centerRodPeak * 0.72 + 1.05 + sinT * 1.35, 1.55, 4.35);
-    const halfU = 14.4;
-    const halfV = 7.2;
-    const vCenter = 0.15;
+    const floating = this.lyricProjection === 'floating';
+    const dt = clamp(this.lastDt || 0.016, 0.004, 0.05);
 
     const uX = cam.cosY;
     const uZ = -cam.sinY;
-    const vX = -cam.sinY * cosT;
-    const vY = sinT;
-    const vZ = -cam.cosY * cosT;
 
-    // Soft glowing projection halo directly onto array below lyric center
-    const centerP = this.projectPoint(vCenter * vX, yPlane - 0.35, vCenter * vZ, cam);
-    const glowR = centerP.s * 11.5;
+    // Orientation basis: floating faces camera upright; surface adapts cleanly with pitch tilt
+    const tilt = floating ? 0 : clamp((0.68 - this.pitch) * 1.15, 0, 0.58);
+    const cosT = Math.cos(tilt);
+    const sinT = Math.sin(tilt);
+
+    const vVecX = floating ? -cam.sinY * cam.sinP : -cam.sinY * cosT;
+    const vVecY = floating ? cam.cosP : sinT;
+    const vVecZ = floating ? -cam.cosY * cam.sinP : -cam.cosY * cosT;
+
+    // Soft readability floor cushion under the active lyric center
+    const anchorY = floating ? centerRodPeak + 0.3 : 1.8;
+    const floorP = this.projectPoint(0, anchorY, 0, cam);
+    const glowR = floorP.s * 11.2;
     ctx.save();
-    ctx.translate(centerP.x, centerP.y);
-    ctx.scale(1, Math.max(0.32, Math.sin(this.pitch + tilt * 0.6) * 0.75));
-    const surfaceHalo = ctx.createRadialGradient(0, 0, glowR * 0.08, 0, 0, glowR);
-    surfaceHalo.addColorStop(0, rgbStr(this.pal.accent, 0.16 + this.bass * 0.10));
-    surfaceHalo.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = surfaceHalo;
+    ctx.translate(floorP.x, floorP.y);
+    ctx.scale(1, Math.max(0.32, Math.sin(this.pitch + tilt * 0.5) * 0.72));
+    const cushion = ctx.createRadialGradient(0, 0, glowR * 0.08, 0, 0, glowR);
+    cushion.addColorStop(0, rgbStr(this.pal.accent, 0.14 + this.bass * 0.10));
+    cushion.addColorStop(0.6, 'rgba(6, 10, 22, 0.32)');
+    cushion.addColorStop(1, 'rgba(6, 10, 22, 0)');
+    ctx.fillStyle = cushion;
     ctx.beginPath();
     ctx.arc(0, 0, glowR, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    const vTop = vCenter + halfV;
-    const vBot = vCenter - halfV;
-    const tl3 = { x: -halfU * uX + vTop * vX, y: yPlane + vTop * vY, z: -halfU * uZ + vTop * vZ };
-    const tr3 = { x: halfU * uX + vTop * vX, y: yPlane + vTop * vY, z: halfU * uZ + vTop * vZ };
-    const bl3 = { x: -halfU * uX + vBot * vX, y: yPlane + vBot * vY, z: -halfU * uZ + vBot * vZ };
-    const br3 = { x: halfU * uX + vBot * vX, y: yPlane + vBot * vY, z: halfU * uZ + vBot * vZ };
+    const quads = [];
+    let minY = Infinity;
+    let maxY = -Infinity;
+    const sampleYs = [];
 
-    if (this.drawLyricQuadGL(ctx, cam, tl3, tr3, bl3, br3)) {
-      return;
+    for (let i = 0; i < this.glyphs.length && quads.length < MAX_GLYPH_QUADS; i++) {
+      const g = this.glyphs[i];
+      // Horizontal/depth world position of the soundfield rod beneath this character
+      const fieldV = floating ? g.vCenter * 0.35 : g.vCenter;
+      const wx = g.uCenter * uX - fieldV * cam.sinY;
+      const wz = g.uCenter * uZ - fieldV * cam.cosY;
+
+      const hC = this.sampleFieldHeight(wx, wz);
+      const hL = this.sampleFieldHeight(wx - 1.15 * uX, wz - 1.15 * uZ);
+      const hR = this.sampleFieldHeight(wx + 1.15 * uX, wz + 1.15 * uZ);
+      const smoothH = hC * 0.66 + (hL + hR) * 0.17;
+      const slopeU = clamp((hR - hL) / 2.3, -0.30, 0.30);
+
+      let targetY;
+      if (floating) {
+        const baseY = Math.max(3.6, centerRodPeak + 1.55) + g.vCenter * 0.36;
+        targetY = baseY + (smoothH - 1.2) * 0.65 * g.bounceScale;
+      } else {
+        targetY = smoothH * 1.16 + g.clearance + g.vCenter * sinT + (this.bass * 0.24 * g.bounceScale);
+      }
+
+      if (g.ySmooth === null) {
+        g.ySmooth = targetY;
+      } else {
+        const k = targetY > g.ySmooth ? clamp(dt * 18, 0.1, 0.65) : clamp(dt * 10, 0.08, 0.45);
+        g.ySmooth += (targetY - g.ySmooth) * k;
+      }
+      this.glyphHeights.set(g.key, g.ySmooth);
+
+      const cy = g.ySmooth;
+      const halfW = g.worldW * 0.5;
+      const halfH = g.worldH * 0.5;
+      const uSlope = floating ? slopeU * 0.45 : slopeU;
+
+      // Center in floating mode shifts along upright vVec; surface mode already placed at (wx, cy, wz)
+      const baseCX = floating ? g.uCenter * uX + g.vCenter * 0.42 * vVecX : wx;
+      const baseCY = floating ? cy : cy;
+      const baseCZ = floating ? g.uCenter * uZ + g.vCenter * 0.42 * vVecZ : wz;
+
+      const duX = halfW * uX;
+      const duY = halfW * uSlope;
+      const duZ = halfW * uZ;
+      const dvX = halfH * vVecX;
+      const dvY = halfH * vVecY;
+      const dvZ = halfH * vVecZ;
+
+      const rz = baseCX * cam.sinY + baseCZ * cam.cosY;
+      if (g.role === 'main') {
+        if (cy < minY) minY = cy;
+        if (cy > maxY) maxY = cy;
+        if (sampleYs.length < 16) sampleYs.push(Number(cy.toFixed(3)));
+      }
+
+      quads.push({
+        g,
+        rz,
+        tl: { x: baseCX - duX + dvX, y: baseCY - duY + dvY, z: baseCZ - duZ + dvZ },
+        tr: { x: baseCX + duX + dvX, y: baseCY + duY + dvY, z: baseCZ + duZ + dvZ },
+        bl: { x: baseCX - duX - dvX, y: baseCY - duY - dvY, z: baseCZ - duZ - dvZ },
+        br: { x: baseCX + duX - dvX, y: baseCY + duY - dvY, z: baseCZ + duZ - dvZ },
+      });
     }
 
-    // Software fallback (only if WebGL context unavailable)
-    const pTL = this.projectPoint(tl3.x, tl3.y, tl3.z, cam);
-    const pTR = this.projectPoint(tr3.x, tr3.y, tr3.z, cam);
-    const pBL = this.projectPoint(bl3.x, bl3.y, bl3.z, cam);
-    const dx = (pTR.x - pTL.x) / texW;
-    const dy = (pTR.y - pTL.y) / texW;
-    const vx = (pBL.x - pTL.x) / texH;
-    const vy = (pBL.y - pTL.y) / texH;
-    if (Math.abs(dx * vy - dy * vx) > 1e-6) {
+    this.debugStats = {
+      glyphCount: quads.length,
+      minY: isFinite(minY) ? Number(minY.toFixed(3)) : 0,
+      maxY: isFinite(maxY) ? Number(maxY.toFixed(3)) : 0,
+      spreadY: isFinite(minY) && isFinite(maxY) ? Number((maxY - minY).toFixed(3)) : 0,
+      sampleYs,
+    };
+
+    quads.sort((a, b) => a.rz - b.rz);
+    this.drawGlyphQuadsGL(ctx, cam, quads);
+
+    // Draw wave-hugging acoustic progress hairline beneath active line
+    if (this.activeBarMeta && !floating) {
+      const { halfU, vPos, sweep } = this.activeBarMeta;
+      const segs = 28;
+      const pts = [];
+      for (let s = 0; s <= segs; s++) {
+        const frac = s / segs;
+        const u = lerp(-halfU, halfU, frac);
+        const wx = u * uX - vPos * cam.sinY;
+        const wz = u * uZ - vPos * cam.cosY;
+        const wy = this.sampleFieldHeight(wx, wz) * 1.12 + 0.36 + vPos * sinT;
+        pts.push({ frac, p: this.projectPoint(wx, wy, wz, cam) });
+      }
       ctx.save();
-      ctx.transform(dx, dy, vx, vy, pTL.x, pTL.y);
-      ctx.drawImage(this.lyricCanvas, 0, 0);
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = 'rgba(180, 206, 248, 0.22)';
+      ctx.beginPath();
+      for (let s = 0; s <= segs; s++) {
+        if (s === 0) ctx.moveTo(pts[s].p.x, pts[s].p.y);
+        else ctx.lineTo(pts[s].p.x, pts[s].p.y);
+      }
+      ctx.stroke();
+
+      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = rgbStr(this.pal.accent, 0.92);
+      ctx.shadowColor = rgbStr(this.pal.accent, 0.78);
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      let started = false;
+      for (let s = 0; s <= segs; s++) {
+        if (pts[s].frac > sweep && s > 0) break;
+        if (!started) {
+          ctx.moveTo(pts[s].p.x, pts[s].p.y);
+          started = true;
+        } else {
+          ctx.lineTo(pts[s].p.x, pts[s].p.y);
+        }
+      }
+      ctx.stroke();
       ctx.restore();
     }
   }
 
-  drawLyricQuadGL(ctx, cam, tl, tr, bl, br) {
+  drawGlyphQuadsGL(ctx, cam, quads) {
     const gs = this.glState;
-    if (!gs) return false;
-    const { canvas, gl, prog, buf, tex, aPos, aUV, uniforms } = gs;
+    if (!gs || quads.length === 0) return false;
+    const { canvas, gl, prog, vbo, ibo, verts, tex, aPos, aUV, uniforms } = gs;
     const bw = Math.round(cam.w * this.dpr);
     const bh = Math.round(cam.h * this.dpr);
     if (canvas.width !== bw || canvas.height !== bh) {
@@ -1222,6 +1457,8 @@ export class Reactor3DStage {
     gl.viewport(0, 0, bw, bh);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
     gl.useProgram(prog);
     gl.activeTexture(gl.TEXTURE0);
@@ -1233,14 +1470,19 @@ export class Reactor3DStage {
       this.lyricDirtyGL = false;
     }
 
-    const verts = new Float32Array([
-      tl.x, tl.y, tl.z, 0, 0,
-      tr.x, tr.y, tr.z, 1, 0,
-      bl.x, bl.y, bl.z, 0, 1,
-      br.x, br.y, br.z, 1, 1,
-    ]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts);
+    const count = Math.min(quads.length, MAX_GLYPH_QUADS);
+    let offset = 0;
+    for (let i = 0; i < count; i++) {
+      const { g, tl, tr, bl, br } = quads[i];
+      verts[offset++] = tl.x; verts[offset++] = tl.y; verts[offset++] = tl.z; verts[offset++] = g.u0; verts[offset++] = g.v0;
+      verts[offset++] = tr.x; verts[offset++] = tr.y; verts[offset++] = tr.z; verts[offset++] = g.u1; verts[offset++] = g.v0;
+      verts[offset++] = bl.x; verts[offset++] = bl.y; verts[offset++] = bl.z; verts[offset++] = g.u0; verts[offset++] = g.v1;
+      verts[offset++] = br.x; verts[offset++] = br.y; verts[offset++] = br.z; verts[offset++] = g.u1; verts[offset++] = g.v1;
+    }
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts.subarray(0, count * 20));
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
 
     const stride = 20;
     gl.enableVertexAttribArray(aPos);
@@ -1260,7 +1502,7 @@ export class Reactor3DStage {
     gl.uniform1f(uniforms.uH, cam.h);
     gl.uniform1i(uniforms.uTex, 0);
 
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.drawElements(gl.TRIANGLES, count * 6, gl.UNSIGNED_SHORT, 0);
     ctx.drawImage(canvas, 0, 0, cam.w, cam.h);
     return true;
   }
