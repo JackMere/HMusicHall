@@ -48,6 +48,7 @@
     warmAmber: { primary: [250, 194, 56], glow: [250, 189, 51] },
     referenceHazel: { primary: [218, 178, 87], glow: [218, 178, 87] },
     softAmber: { primary: [217, 173, 85], glow: [217, 173, 85] },
+    jiaheOlive: { primary: [204, 184, 56], glow: [224, 206, 82] },
     iceCyan: { primary: [115, 235, 245], glow: [107, 230, 250] }
   };
 
@@ -1882,7 +1883,14 @@
     const ry = isSiameseEye ? 9.8 + hunt * 2.0 : 10.8 + hunt * 1.8;
 
     const closure = clamp(Math.max(state.blinkProgress, state.sleepiness * 0.92, sStartle * 0.44), 0, 1);
-    if (closure >= 0.99) {
+    if (closure >= 0.92) {
+      ctx.strokeStyle = closedLidCss;
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-10.0, 0.4);
+      ctx.quadraticCurveTo(0, 4.6, 10.0, 0.4);
+      ctx.stroke();
       ctx.restore();
       return;
     }

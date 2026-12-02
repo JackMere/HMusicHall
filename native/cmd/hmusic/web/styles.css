@@ -1625,6 +1625,21 @@ body.pet-mode .aurora-stage {
   background: rgba(255, 255, 255, 0.16);
   color: #FCD34D;
 }
+#petModeBtn.active {
+  background: rgba(245, 158, 11, 0.28);
+  color: #FCD34D;
+}
+#petLaserBtn {
+  color: rgba(252, 165, 165, 0.85);
+}
+#petLaserBtn.active {
+  background: rgba(244, 63, 94, 0.34);
+  color: #FF4D6D;
+  box-shadow: 0 0 8px rgba(255, 77, 109, 0.65);
+}
+#petFeedBtn:hover {
+  color: #FBBF24;
+}
 .pet-ghost-close:hover {
   background: rgba(239, 68, 68, 0.72);
   color: #FFFFFF;

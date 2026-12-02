@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"github.com/wailsapp/go-webview2/webviewloader"
@@ -41,6 +43,21 @@ const (
 	trayCmdQuit     = 1006
 	trayCmdPet      = 1007
 	trayIconID      = 1
+
+	wmWinMove          = 0x0003
+	wmWinMoving        = 0x0216
+	wmWinEnterSizeMove = 0x0231
+	wmWinExitSizeMove  = 0x0232
+	petGazeRadiusPx    = 440.0
+)
+
+type cursorPoint struct {
+	X, Y int32
+}
+
+var (
+	user32PetAPI     = syscall.NewLazyDLL("user32.dll")
+	procGetCursorPos = user32PetAPI.NewProc("GetCursorPos")
 )
 
 type dwmMargins struct {
@@ -81,6 +98,13 @@ type mainHostWindow struct {
 	savedZoomed    bool
 	forceQuit      bool
 	trayAdded      bool
+	petDragging    bool
+	petDragLastX   int32
+	petDragLastY   int32
+	petDragLastAt  time.Time
+	petWatchOnce   sync.Once
+	petWatchStop   chan struct{}
+	petStopOnce    sync.Once
 }
 
 func (w *mainHostWindow) resize() {
@@ -681,6 +705,37 @@ func petWndProc(hwnd win32.HWND, msg uint32, wp win32.WPARAM, lp win32.LPARAM) w
 		case win32.WM_SIZE:
 			w.resizePet()
 			return 0
+		case wmWinEnterSizeMove:
+			var rc win32.RECT
+			win32.GetWindowRect(hwnd, &rc)
+			w.petDragging = true
+			w.petDragLastX = rc.Left
+			w.petDragLastY = rc.Top
+			w.petDragLastAt = time.Now()
+			if w.engine != nil {
+				w.engine.BroadcastPetEvent("pet_drag", map[string]any{"dragging": true, "vx": 0, "vy": 0})
+			}
+		case wmWinMoving, wmWinMove:
+			if w.petDragging && w.engine != nil {
+				now := time.Now()
+				if now.Sub(w.petDragLastAt) >= 28*time.Millisecond {
+					var rc win32.RECT
+					win32.GetWindowRect(hwnd, &rc)
+					dx := rc.Left - w.petDragLastX
+					dy := rc.Top - w.petDragLastY
+					w.petDragLastX = rc.Left
+					w.petDragLastY = rc.Top
+					w.petDragLastAt = now
+					w.engine.BroadcastPetEvent("pet_drag", map[string]any{"dragging": true, "vx": dx, "vy": dy})
+				}
+			}
+		case wmWinExitSizeMove:
+			if w.petDragging {
+				w.petDragging = false
+				if w.engine != nil {
+					w.engine.BroadcastPetEvent("pet_drag", map[string]any{"dragging": false, "vx": 0, "vy": 0})
+				}
+			}
 		case win32.WM_CLOSE:
 			if !w.forceQuit {
 				w.hidePetWindow()
@@ -750,7 +805,7 @@ func (w *mainHostWindow) showPetWindow() {
 	}
 
 	exStyle := win32.WINDOW_EX_STYLE(win32.WS_EX_TOPMOST | win32.WS_EX_TOOLWINDOW)
-	petHwnd, _ := win32.CreateWindowEx(exStyle, className, win32.StrToPwstr("H音乐厅 · DJ 小猫"),
+	petHwnd, _ := win32.CreateWindowEx(exStyle, className, win32.StrToPwstr("H音乐厅 · 嘉禾"),
 		win32.WS_POPUP, xPos, yPos, w.petW, w.petH, 0, 0, instance, nil)
 	if petHwnd == 0 {
 		return
@@ -761,6 +816,7 @@ func (w *mainHostWindow) showPetWindow() {
 	petWindows.Store(petHwnd, w)
 	applyTransparentPetDwm(petHwnd)
 	win32.SetWindowPos(petHwnd, win32.HWND_TOPMOST, xPos, yPos, w.petW, w.petH, win32.SWP_SHOWWINDOW|win32.SWP_FRAMECHANGED)
+	w.startPetCursorWatcher()
 
 	petURL := w.baseURL + "/?mode=pet"
 	ctrlHandler := wv2.NewICoreWebView2CreateCoreWebView2ControllerCompletedHandlerByFunc(func(hr com.Error, controller *wv2.ICoreWebView2Controller) com.Error {
@@ -785,6 +841,63 @@ func (w *mainHostWindow) showPetWindow() {
 	_ = w.env.CreateCoreWebView2Controller(petHwnd, ctrlHandler)
 }
 
+func (w *mainHostWindow) startPetCursorWatcher() {
+	w.petWatchOnce.Do(func() {
+		w.petWatchStop = make(chan struct{})
+		stopCh := w.petWatchStop
+		go func() {
+			ticker := time.NewTicker(50 * time.Millisecond)
+			defer ticker.Stop()
+			wasInRange := false
+			lastX, lastY := int32(0), int32(0)
+			for {
+				select {
+				case <-stopCh:
+					return
+				case <-ticker.C:
+					if !w.petVisible || w.petHwnd == 0 || w.petDragging || w.engine == nil {
+						if wasInRange && w.engine != nil {
+							wasInRange = false
+							w.engine.BroadcastPetEvent("pet_cursor", map[string]any{"inRange": false})
+						}
+						continue
+					}
+					var pt cursorPoint
+					ok, _, _ := procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
+					if ok == 0 {
+						continue
+					}
+					var rc win32.RECT
+					if okRect, _ := win32.GetWindowRect(w.petHwnd, &rc); okRect == 0 {
+						continue
+					}
+					cx := float64(rc.Left+rc.Right) * 0.5
+					cy := float64(rc.Top+rc.Bottom) * 0.45
+					dx := float64(pt.X) - cx
+					dy := float64(pt.Y) - cy
+					dist := math.Hypot(dx, dy)
+					if dist <= petGazeRadiusPx {
+						if !wasInRange || math.Abs(float64(pt.X-lastX)) >= 3 || math.Abs(float64(pt.Y-lastY)) >= 3 {
+							wasInRange = true
+							lastX, lastY = pt.X, pt.Y
+							nx := math.Max(-1, math.Min(1, dx/petGazeRadiusPx))
+							ny := math.Max(-1, math.Min(1, dy/petGazeRadiusPx))
+							w.engine.BroadcastPetEvent("pet_cursor", map[string]any{
+								"inRange": true,
+								"nx":      nx,
+								"ny":      ny,
+							})
+						}
+					} else if wasInRange {
+						wasInRange = false
+						w.engine.BroadcastPetEvent("pet_cursor", map[string]any{"inRange": false})
+					}
+				}
+			}
+		}()
+	})
+}
+
 func (w *mainHostWindow) hidePetWindow() {
 	w.petVisible = false
 	w.pendingPetShow = false
@@ -795,6 +908,11 @@ func (w *mainHostWindow) hidePetWindow() {
 
 func (w *mainHostWindow) destroyPetWindow() {
 	w.petVisible = false
+	w.petStopOnce.Do(func() {
+		if w.petWatchStop != nil {
+			close(w.petWatchStop)
+		}
+	})
 	if w.petController != nil {
 		w.petController.Close()
 		w.petController.Release()

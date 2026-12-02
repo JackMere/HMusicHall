@@ -85,6 +85,18 @@ func (e *Engine) broadcastTick(position, duration float64, playing bool, spectru
 	e.broadcastRaw(data)
 }
 
+// BroadcastPetEvent emits real-time host desktop-pet events (gaze & scruff drag).
+func (e *Engine) BroadcastPetEvent(eventType string, payload any) {
+	data, err := json.Marshal(struct {
+		Type string `json:"type"`
+		Data any    `json:"data"`
+	}{Type: eventType, Data: payload})
+	if err != nil {
+		return
+	}
+	e.broadcastRaw(data)
+}
+
 // Server serves the embedded Web UI and local JSON/WebSocket API bound strictly
 // to localhost with a per-launch random token.
 type Server struct {

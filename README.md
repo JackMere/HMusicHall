@@ -16,19 +16,19 @@
 
 ## 快速下载（Windows x64）
 
-- **Windows 安装向导（推荐，可自定义安装目录）**：[下载 `HMusicHall-v1.1.0-Setup-windows-x64.exe`](https://github.com/JackMere/HMusicHall/releases/download/v1.1.0/HMusicHall-v1.1.0-Setup-windows-x64.exe)
+- **Windows 安装向导（推荐，可自定义安装目录）**：[下载 `HMusicHall-v1.2.0-Setup-windows-x64.exe`](https://github.com/JackMere/HMusicHall/releases/download/v1.2.0/HMusicHall-v1.2.0-Setup-windows-x64.exe)
   - 安装时自由选择目标文件夹（如 `D:\HMusicHall`），内置 `Uninstall.exe` 与开始菜单/桌面快捷方式。
   - **零系统盘用户目录污染**：全部歌曲数据库、歌词/封面缓存、WebView2 缓存与账号凭据均独立保存在 `<安装目录>\data` 中，不再写入 `%APPDATA%` 或 `%TEMP%`。
-- **便携免安装压缩包**：[下载 `HMusicHall-v1.1.0-windows-x64-portable.zip`](https://github.com/JackMere/HMusicHall/releases/download/v1.1.0/HMusicHall-v1.1.0-windows-x64-portable.zip)（解压后运行 `H音乐厅.exe`，同样把数据保存于同级 `data\` 目录）
+- **便携免安装压缩包**：[下载 `HMusicHall-v1.2.0-windows-x64-portable.zip`](https://github.com/JackMere/HMusicHall/releases/download/v1.2.0/HMusicHall-v1.2.0-windows-x64-portable.zip)（解压后运行 `H音乐厅.exe`，同样把数据保存于同级 `data\` 目录）
 - **发布页与 SHA256 校验**：[GitHub Releases Latest](https://github.com/JackMere/HMusicHall/releases/latest)（支持 Windows 10/11 x64，首次运行若遇 SmartScreen 拦截请先核对校验和后选择“仍要运行”）
 
 ---
 
 ## 界面预览
 
-| 709 通道 3D 声场反应堆 & 声场投影歌词 | KuroCat 2.5D 透明桌面 DJ 萌猫 |
+| 709 通道 3D 声场反应堆 & 声场投影歌词 | 定制「嘉禾」KuroCat 2.5D 透明桌面萌猫 |
 | :---: | :---: |
-| ![3D 声场反应堆与投影歌词](docs/assets/hmusic/reactor-3d.png) | ![KuroCat 2.5D 透明桌面 DJ 萌猫](docs/assets/hmusic/djcat-pet.png) |
+| ![3D 声场反应堆与投影歌词](docs/assets/hmusic/reactor-3d.png) | ![定制嘉禾 2.5D 透明桌面萌猫](docs/assets/hmusic/djcat-pet.png) |
 
 ---
 
@@ -42,9 +42,10 @@
    - 借鉴反应式音频能量场思路，构建与封面极光主题实时联动的 709 通道三维控制棒声场阵列（`native/cmd/hmusic/web/reactor3d.js`）。
    - 采用 3D 斜切金属底盘、定向光照阳极氧化双段立柱与光学导管核心，支持鼠标拖拽 360° 观察、滚轮缩放、视角预设切换（标准 / 低空漫游 / 正顶俯瞰）及「自动环绕」演示。
    - 使用 2048×1024 WebGL 透视纹理将同步歌词与进度微光线条无锯齿投影至声场上方，并在低仰角时自适应倾角确保多角度清晰可读。
-4. **KuroCat 2.5D 透明无边框桌面 DJ 萌猫桌宠**
-   - 致敬并改造自 [chanke17/KuroCat](https://github.com/chanke17/KuroCat)（MIT License），融合橘白猫 DJ 造型与打碟交互。
-   - 运行在独立透明无边框置顶窗口（`360×320`），去除冗余边框与播放框干扰，支持随音乐节奏律动、打碟动作、头部随动与悬浮控制。
+4. **定制「嘉禾」KuroCat 2.5D 透明无边框桌面萌猫**
+   - 致敬并改造自 [chanke17/KuroCat](https://github.com/chanke17/KuroCat)（MIT License），按真实橘白猫「嘉禾」特征定制外观：M 字额纹、橄榄黄瞳、左嘴角小雀斑、左前臂焦糖橘袖斑与环纹长尾。
+   - **平时无碟更像小猫**：未播放音乐时 DJ 打碟台与耳机自动收起；支持**自动 / 端坐 / 揣手 / DJ打碟 / 睡觉** 5 种生活形态、歪头杀、瞳孔缩放、摸头撒娇、戳鼻打喷嚏、连戳肚子生气、投喂小鱼干、红点激光逗猫、拎后颈拖窗及猛晃眩晕。
+   - 运行在独立透明无边框置顶窗口（`360×320`），支持宠物窗周边约 `440px` 限定半径内的指针眼神跟随与悬浮快捷按钮。
 5. **10 段均衡器与 32 段实时 FFT 频谱**
    - 原生音频引擎集成 10 段 EQ 调音台与 32 段实时 FFT 频谱分析，直接驱动主界面与 3D 声场 / 桌面萌猫同步响应。
 6. **Windows 无边框宿主、系统托盘常驻与迷你小窗模式**

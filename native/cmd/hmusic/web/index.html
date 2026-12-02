@@ -343,10 +343,18 @@
     <input type="range" id="miniProgressSlider" class="mini-progress no-drag" min="0" max="100" step="0.1" value="0" aria-label="小窗播放进度">
   </section>
 
-  <!-- Pure Transparent KuroCat 2.5D DJ Desktop Pet (360x320 Topmost Window, No Player Box) -->
-  <section class="dj-pet-shell hidden" id="djPetPlayer" aria-label="2.5D DJ 小猫桌面宠物">
+  <!-- Pure Transparent KuroCat 2.5D Jiahe Desktop Pet (360x320 Topmost Window, No Player Box) -->
+  <section class="dj-pet-shell hidden" id="djPetPlayer" aria-label="2.5D 嘉禾桌面宠物">
     <canvas id="djCatCanvas" class="dj-cat-canvas"></canvas>
     <div class="dj-pet-hover-pill no-drag">
+      <button class="pet-ghost-btn" id="petModeBtn" title="切换嘉禾形态 (自动 / 端坐 / 揣手 / DJ / 睡觉)">自</button>
+      <button class="pet-ghost-btn" id="petLaserBtn" title="红点逗嘉禾">●</button>
+      <button class="pet-ghost-btn" id="petFeedBtn" title="给嘉禾喂小鱼干">
+        <svg width="12" height="12" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+          <path d="M9.6 7c0-1.9-1.8-3.4-4-3.4-1.6 0-3 .8-3.8 2-.2.3-.2.7 0 1 .8 1.2 2.2 2 3.8 2 2.2 0 4-1.5 4-3.4zm.3.1l2.7 2.1c.3.2.7 0 .7-.4V5.2c0-.4-.4-.6-.7-.4L9.9 6.9z"/>
+          <circle cx="3.8" cy="6.6" r="0.7" fill="#0F172A"/>
+        </svg>
+      </button>
       <button class="pet-ghost-btn" id="petSkinBtn" title="切换猫咪皮肤">
         <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
           <circle cx="3.1" cy="3.6" r="1.15"/><circle cx="6" cy="2.5" r="1.15"/><circle cx="8.9" cy="3.6" r="1.15"/>

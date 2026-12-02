@@ -1081,13 +1081,23 @@ function setupControls() {
     await api('/api/playback/seek', { method: 'POST', body: JSON.stringify({ position: Number(mpSlider.value) }) });
   });
 
-  // Pure Transparent KuroCat 2.5D DJ Desktop Pet window controls
+  // Pure Transparent KuroCat 2.5D Jiahe Desktop Pet window controls
+  const syncPetModeBtn = () => {
+    const modeBtn = $('#petModeBtn');
+    if (!modeBtn || !state.djPet) return;
+    const info = state.djPet.currentModeInfo();
+    modeBtn.textContent = info.short;
+    modeBtn.title = `嘉禾形态：${info.label}（点击或右键小猫切换）`;
+    modeBtn.classList.toggle('active', info.id !== 'auto');
+  };
+
   if (state.isPetWindow) {
     document.documentElement.classList.add('pet-mode');
     document.body.classList.add('pet-mode');
     $('#djPetPlayer').classList.remove('hidden');
     state.djPet = new KuroCatDJPet($('#djCatCanvas'));
     state.djPet.setActive(true);
+    syncPetModeBtn();
   }
 
   let petDown = null;
@@ -1104,8 +1114,13 @@ function setupControls() {
   petCanvas.addEventListener('pointerleave', () => {
     state.djPet?.handlePointerLeave();
   });
+  petCanvas.addEventListener('contextmenu', (ev) => {
+    ev.preventDefault();
+    state.djPet?.cycleMode();
+    syncPetModeBtn();
+  });
   window.addEventListener('pointermove', (ev) => {
-    if (!petDown || petDragSent) return;
+    if (!petDown || petDragSent || state.djPet?.laserActive) return;
     if (Math.hypot(ev.clientX - petDown.x, ev.clientY - petDown.y) >= 5) {
       petDragSent = true;
       api('/api/window/pet-drag', { method: 'POST' }).catch(() => {});
@@ -1118,6 +1133,15 @@ function setupControls() {
     petDown = null;
     petDragSent = false;
   });
+  $('#petModeBtn').onclick = () => {
+    state.djPet?.cycleMode();
+    syncPetModeBtn();
+  };
+  $('#petLaserBtn').onclick = () => {
+    const active = state.djPet?.toggleLaser();
+    $('#petLaserBtn').classList.toggle('active', Boolean(active));
+  };
+  $('#petFeedBtn').onclick = () => state.djPet?.feedSnack();
   $('#petSkinBtn').onclick = () => state.djPet?.nextSkin();
   $('#petPlayBtn').onclick = () => api('/api/playback/toggle', { method: 'POST' });
   $('#petMainBtn').onclick = () => api('/api/window/show', { method: 'POST' }).catch(() => {});
@@ -1378,6 +1402,10 @@ async function init() {
       }
       $('#reactorStatusText').textContent = msg.playing ? '实时声场 · 播放中' : '待机 · 演示预览';
       $('#reactorStatusPill').classList.toggle('playing', Boolean(msg.playing));
+    } else if (msg.type === 'pet_cursor' && msg.data && state.isPetWindow) {
+      state.djPet?.setRemoteCursor(msg.data.inRange, msg.data.nx, msg.data.ny);
+    } else if (msg.type === 'pet_drag' && msg.data && state.isPetWindow) {
+      state.djPet?.setDragState(msg.data.dragging, msg.data.vx, msg.data.vy);
     }
   });
 }
